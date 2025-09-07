@@ -1,0 +1,18 @@
+#response {
+    margin-top: 20px;
+    padding: 10px;
+    min-height: 50px;
+}
+#response h3{
+    color: #333;
+    font-size: 1.2em;
+}
+#response strong{
+    color: #d9534f;
+}
+#response ul{
+    padding-left: 20px;
+}
+#response li{
+    margin-bottom: 5px;
+}
