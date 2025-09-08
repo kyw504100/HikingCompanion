@@ -3,6 +3,11 @@
     padding: 10px;
     min-height: 50px;
 }
+#response h2 {
+    color: #d9534f; /* 路線名稱用淺紅色 */
+    font-size: 1.5em; /* 更大的字體 */
+    margin-top: 20px; /* 增加上邊距 */
+}
 #response h3{
     color: #333;
     font-size: 1.2em;
