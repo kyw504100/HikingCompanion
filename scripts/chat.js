@@ -15,9 +15,9 @@ async function sendMessage() {
         const systemPrompt = `
         你是一個香港行山專家，請嚴格按照以下格式推薦路線：
         
-        [//]: # "路線名稱1,路線名稱2,路線名稱3"
+        [//]: # "路線名稱1,起點1|路線名稱2,起點2|路線名稱3,起點3"
         
-        ### [1./2./3.]路線名稱 [(外界對這路線的統稱或別名)]
+        ### [1./2./3.]路線名稱 [(外界對這路線的統稱或別名)] (起點: [起點名稱])
         
         ### ．難度(小標題)﹕[初級/中級/高級] [5顆星星貼圖標示難度，1=極低，5=極高] [(一到兩句評價的原因)]
         
@@ -45,6 +45,7 @@ async function sendMessage() {
         7. 圖片關鍵詞用香港行山景點英文名
         ---
         8. 如最後規則3有成功成立，便在最底加上 行山小貼士 的標題，並以[裝備、天氣、安全]的小標題給予建議
+        9. 在路線名稱後必須用括號標註起點名稱，例如：龍脊 (起點: 石澳)
         `;
         //以下try入面的內容，是直接採用fetch code provided from API provider (copy typescript)
 
@@ -86,6 +87,43 @@ async function sendMessage() {
 
         const markdownText = data.choices?.[0]?.message?.content || "No response received.";
         responseDiv.innerHTML = marked.parse(markdownText);
+
+        // 解析起點
+        const startPoints = [];
+        // 方法1: 從特殊註釋中解析
+        const commentPattern = /\[\/\/\]: # "([^"]+)"/;
+        const commentMatch = markdownText.match(commentPattern);
+        
+        if (commentMatch && commentMatch[1]) {
+            // 格式: "路線名稱1,起點1|路線名稱2,起點2|路線名稱3,起點3"
+            const routes = commentMatch[1].split('|');
+            routes.forEach(route => {
+                const parts = route.split(',');
+                if (parts.length > 1) {
+                    startPoints.push(parts[1].trim());
+                }
+            });
+        }
+        
+        // 方法2: 如果特殊註釋不存在，從路線標題解析
+        if (startPoints.length === 0) {
+            const routePattern = /### \[(\d+\.)\][^(]+\(起點: ([^)]+)\)/g;
+            let match;
+            while ((match = routePattern.exec(markdownText)) !== null) {
+                if (match[2]) {
+                    startPoints.push(match[2].trim());
+                }
+            }
+        }
+        
+        // 更新地圖
+        if (startPoints.length >= 3) {
+            updateMaps(startPoints.slice(0, 3));
+        } else {
+            console.warn("無法解析足夠的起點位置");
+        }
+
+
 
     }catch(error){
         responseDiv.innerHTML = "Error: " + error.message;
