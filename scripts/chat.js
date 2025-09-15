@@ -88,6 +88,8 @@ async function sendMessage() {
         const markdownText = data.choices?.[0]?.message?.content || "No response received.";
         responseDiv.innerHTML = marked.parse(markdownText);
 
+        initMap();
+
         // 解析起點
         const startPoints = [];
         // 方法1: 從特殊註釋中解析

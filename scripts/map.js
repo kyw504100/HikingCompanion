@@ -102,6 +102,3 @@ async function updateMaps(locations) {
         });
     }
 }
-
-
-initMap();
