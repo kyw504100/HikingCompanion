@@ -9,6 +9,31 @@
 let map1, map2, map3;
 let marker1, marker2, marker3;
 
+function clearMaps(){
+    if(marker1) marker1.setMap(null);
+    if(marker2) marker2.setMap(null);
+    if(marker3) marker3.setMap(null);
+    // 香港中心位置
+    const hkCenter = { lat: 22.3193, lng: 114.1694 };
+
+    if(map1){
+        map1.setCenter(hkCenter);
+        map1.setZoom(12);
+       }
+    if (map2) {
+        map2.setCenter(hkCenter);
+        map2.setZoom(12);
+    }
+    if (map3) {
+        map3.setCenter(hkCenter);
+        map3.setZoom(12);
+    }
+    
+    
+    document.getElementById("map1").innerHTML = "";
+    document.getElementById("map2").innerHTML = "";
+    document.getElementById("map3").innerHTML = "";
+}
 
 async function initMap() {
   const { Map } = await google.maps.importLibrary("maps");

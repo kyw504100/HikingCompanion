@@ -10,6 +10,14 @@ async function sendMessage() {
     }
     responseDiv.innerHTML = "Loading...";
 
+    if(typeof clearMaps === 'function'){
+        clearMaps();
+    }else{
+        document.querySelectorAll('map').forEach(mapEl=>{
+            mapEl.innerHTML="";
+        });
+    }
+
     try{
 
         const systemPrompt = `
