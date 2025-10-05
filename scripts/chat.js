@@ -103,8 +103,22 @@ async function sendMessage() {
         // 解析路線資料並創建卡片
         const trails = parseTrailData(markdownText);
         if (trails.length > 0) {
-            createTrailCards(trails, markdownText);
+            createTrailCards(trails);
             responseDiv.innerHTML = "<h3>為你推薦以下行山路線：</h3>";
+            
+            // 提取和顯示行山小貼士
+            const tipsMatch = markdownText.match(/### \*\*.*?行山小貼士\*\*([\s\S]*?)(?=\n\n|有問題|$)/);
+            if (tipsMatch) {
+                const cardsContainer = document.getElementById('trail-cards');
+                const tipsDiv = document.createElement('div');
+                tipsDiv.innerHTML = `
+                    <div style="margin-top: 30px; padding: 20px; background: #f8f9fa; border-radius: 10px; border-left: 4px solid #d9534f;">
+                        <h4 style="color: #d9534f; margin-bottom: 15px;">🏞️ 行山小貼士</h4>
+                        ${marked.parse(tipsMatch[1].trim())}
+                    </div>
+                `;
+                cardsContainer.appendChild(tipsDiv);
+            }
         } else {
             // 如果解析失敗，顯示原始內容但隱藏地圖
             responseDiv.innerHTML = marked.parse(markdownText);
@@ -183,7 +197,7 @@ function parseTrailData(markdownText) {
     return trails;
 }
 
-function createTrailCards(trails, markdownText) {
+function createTrailCards(trails) {
     const cardsContainer = document.getElementById('trail-cards');
     cardsContainer.innerHTML = '';
     
@@ -214,19 +228,6 @@ function createTrailCards(trails, markdownText) {
         
         cardsContainer.appendChild(card);
     });
-    
-    // 提取和顯示行山小貼士
-    const tipsMatch = markdownText.match(/### \*\*.*?行山小貼士\*\*([\s\S]*?)(?=\n\n|有問題|$)/);
-    if (tipsMatch) {
-        const tipsDiv = document.createElement('div');
-        tipsDiv.innerHTML = `
-            <div style="margin-top: 30px; padding: 20px; background: #f8f9fa; border-radius: 10px; border-left: 4px solid #d9534f;">
-                <h4 style="color: #d9534f; margin-bottom: 15px;">🏞️ 行山小貼士</h4>
-                ${marked.parse(tipsMatch[1].trim())}
-            </div>
-        `;
-        cardsContainer.appendChild(tipsDiv);
-    }
 }
 
 function toggleCard(card, startPoint) {
