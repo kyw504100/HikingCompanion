@@ -9,11 +9,16 @@ async function sendMessage() {
         return;
     }
     responseDiv.innerHTML = "Loading...";
+    
+    const cardsContainer = document.getElementById('trail-cards');
+    if (cardsContainer) {
+        cardsContainer.innerHTML = '';
+    }
 
     if(typeof clearMaps === 'function'){
         clearMaps();
     }else{
-        document.querySelectorAll('map').forEach(mapEl=>{
+        document.querySelectorAll('.map').forEach(mapEl=>{
             mapEl.innerHTML="";
         });
     }
@@ -61,14 +66,14 @@ async function sendMessage() {
             method: "POST",
             headers: {
                 //Authorization是輸入你將要用的API Key
-                Authorization: "Bearer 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",
+                Authorization: "Bearer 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",
 
                 //"HTTP-Referer": "<YOUR_SITE_URL>", // Optional. Site URL for rankings on openrouter.ai.
                 //"X-Title": "<YOUR_SITE_NAME>", // Optional. Site title for rankings on openrouter.ai.
                 "Content-Type": "application/json",
             },
             body: JSON.stringify({
-                model: "deepseek/deepseek-r1:free",
+                model: "deepseek/deepseek-chat-v3.1:free",
                 messages: [
                     {
                         role: "user",
@@ -94,48 +99,176 @@ async function sendMessage() {
         //而這個[0]入面的"message"有"content"，回覆就在"content"入面，所以---> markdownText = data.choices?.[0]?.message?.content || "No response received"
 
         const markdownText = data.choices?.[0]?.message?.content || "No response received.";
-        responseDiv.innerHTML = marked.parse(markdownText);
-
-        initMap();
-
-        // 解析起點
-        const startPoints = [];
-        // 方法1: 從特殊註釋中解析
-        const commentPattern = /\[\/\/\]: # "([^"]+)"/;
-        const commentMatch = markdownText.match(commentPattern);
         
-        if (commentMatch && commentMatch[1]) {
-            // 格式: "路線名稱1,起點1|路線名稱2,起點2|路線名稱3,起點3"
-            const routes = commentMatch[1].split('|');
-            routes.forEach(route => {
-                const parts = route.split(',');
-                if (parts.length > 1) {
-                    startPoints.push(parts[1].trim());
-                }
+        // 解析路線資料並創建卡片
+        const trails = parseTrailData(markdownText);
+        if (trails.length > 0) {
+            createTrailCards(trails, markdownText);
+            responseDiv.innerHTML = "<h3>為你推薦以下行山路線：</h3>";
+        } else {
+            // 如果解析失敗，顯示原始內容但隱藏地圖
+            responseDiv.innerHTML = marked.parse(markdownText);
+            document.querySelectorAll('.map').forEach(map => {
+                map.style.display = 'none';
             });
         }
-        
-        // 方法2: 如果特殊註釋不存在，從路線標題解析
-        if (startPoints.length === 0) {
-            const routePattern = /### \[(\d+\.)\][^(]+\(起點: ([^)]+)\)/g;
-            let match;
-            while ((match = routePattern.exec(markdownText)) !== null) {
-                if (match[2]) {
-                    startPoints.push(match[2].trim());
-                }
-            }
-        }
-        
-        // 更新地圖
-        if (startPoints.length >= 3) {
-            updateMaps(startPoints.slice(0, 3));
-        } else {
-            console.warn("無法解析足夠的起點位置");
-        }
+
+        initMap();
 
 
 
     }catch(error){
         responseDiv.innerHTML = "Error: " + error.message;
     }
+}
+
+function parseTrailData(markdownText) {
+    const trails = [];
+    console.log('原始文本:', markdownText);
+    
+    // 按### **數字. 分割路線
+    const sections = markdownText.split(/### \*\*\d+\. /);
+    
+    for (let i = 1; i < sections.length && i <= 3; i++) {
+        const section = sections[i];
+        const trail = {};
+        console.log(`處理第${i}段:`, section);
+        
+        // 提取路線名稱和起點
+        const titleMatch = section.match(/^([^(]+)\s*\(起點:\s*([^)]+)\)/);
+        if (titleMatch) {
+            trail.name = titleMatch[1].trim();
+            trail.startPoint = titleMatch[2].trim();
+        }
+        
+        // 按行分割並提取資訊
+        const lines = section.split('\n');
+        lines.forEach(line => {
+            if (line.includes('難度')) {
+                const parts = line.split('﹕');
+                if (parts.length > 1) {
+                    trail.difficulty = parts[1].trim();
+                }
+            } else if (line.includes('路線')) {
+                const parts = line.split('﹕');
+                if (parts.length > 1) {
+                    trail.route = parts[1].trim();
+                }
+            } else if (line.includes('長度')) {
+                const parts = line.split('﹕');
+                if (parts.length > 1) {
+                    trail.length = parts[1].trim();
+                }
+            } else if (line.includes('交通')) {
+                const parts = line.split('﹕');
+                if (parts.length > 1) {
+                    trail.transport = parts[1].trim();
+                }
+            } else if (line.includes('特色')) {
+                const parts = line.split('﹕');
+                if (parts.length > 1) {
+                    trail.features = parts[1].trim();
+                }
+            }
+        });
+        
+        console.log('解析結果:', trail);
+        
+        if (trail.name) {
+            trails.push(trail);
+        }
+    }
+    
+    console.log('最終trails:', trails);
+    return trails;
+}
+
+function createTrailCards(trails, markdownText) {
+    const cardsContainer = document.getElementById('trail-cards');
+    cardsContainer.innerHTML = '';
+    
+    trails.forEach((trail, index) => {
+        const card = document.createElement('div');
+        card.className = 'trail-card';
+        card.innerHTML = `
+            <div class="card-title">${trail.name}</div>
+            <div class="card-basic-info">
+                <span><strong>難度:</strong> ${trail.difficulty || '未知'}</span>
+                <span><strong>起點:</strong> ${trail.startPoint || '未知'}</span>
+            </div>
+            <div class="click-hint">點擊查看詳細資料</div>
+            <div class="card-details">
+                ${trail.route ? `<p><strong>路線:</strong> ${trail.route}</p>` : ''}
+                ${trail.length ? `<p><strong>長度＆時長:</strong> ${trail.length}</p>` : ''}
+                ${trail.transport ? `<p><strong>交通:</strong> ${trail.transport}</p>` : ''}
+                ${trail.features ? `<p><strong>特色:</strong> ${trail.features}</p>` : ''}
+                <div class="card-map" id="cardMap${index + 1}" onclick="event.stopPropagation();"></div>
+            </div>
+        `;
+        
+        card.addEventListener('click', (event) => {
+            if (!event.target.closest('.card-map')) {
+                toggleCard(card, trail.startPoint);
+            }
+        });
+        
+        cardsContainer.appendChild(card);
+    });
+    
+    // 提取和顯示行山小貼士
+    const tipsMatch = markdownText.match(/### \*\*.*?行山小貼士\*\*([\s\S]*?)(?=\n\n|有問題|$)/);
+    if (tipsMatch) {
+        const tipsDiv = document.createElement('div');
+        tipsDiv.innerHTML = `
+            <div style="margin-top: 30px; padding: 20px; background: #f8f9fa; border-radius: 10px; border-left: 4px solid #d9534f;">
+                <h4 style="color: #d9534f; margin-bottom: 15px;">🏞️ 行山小貼士</h4>
+                ${marked.parse(tipsMatch[1].trim())}
+            </div>
+        `;
+        cardsContainer.appendChild(tipsDiv);
+    }
+}
+
+function toggleCard(card, startPoint) {
+    const isExpanded = card.classList.contains('expanded');
+    
+    document.querySelectorAll('.trail-card').forEach(c => {
+        c.classList.remove('expanded');
+    });
+    
+    if (!isExpanded) {
+        card.classList.add('expanded');
+        const mapElement = card.querySelector('.card-map');
+        setTimeout(() => {
+            initCardMap(mapElement, startPoint);
+        }, 300);
+    }
+}
+
+async function initCardMap(mapElement, startPoint) {
+    if (!mapElement || !startPoint) return;
+    
+    const { Map } = await google.maps.importLibrary("maps");
+    const { Geocoder } = await google.maps.importLibrary("geocoding");
+    const geocoder = new Geocoder();
+    
+    const hkCenter = { lat: 22.3193, lng: 114.1694 };
+    
+    const map = new Map(mapElement, {
+        center: hkCenter,
+        zoom: 12,
+    });
+    
+    geocoder.geocode({ address: startPoint + ", 香港" }, (results, status) => {
+        if (status === "OK" && results[0]) {
+            const position = results[0].geometry.location;
+            map.setCenter(position);
+            
+            new google.maps.Marker({
+                map: map,
+                position: position,
+                title: startPoint
+            });
+        }
+    });
 }
