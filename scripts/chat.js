@@ -107,7 +107,10 @@ async function sendMessage() {
             responseDiv.innerHTML = "<h3>為你推薦以下行山路線：</h3>";
             
             // 提取和顯示行山小貼士
-            const tipsMatch = markdownText.match(/### \*\*.*?行山小貼士\*\*([\s\S]*?)(?=\n\n|有問題|$)/);
+            let tipsMatch = markdownText.match(/### \*\*.*?行山小貼士\*\*([\s\S]*?)(?=\n\n|有問題|希望|$)/);
+            if (!tipsMatch) {
+                tipsMatch = markdownText.match(/### 行山小貼士([\s\S]*?)(?=\n\n|有問題|希望|$)/);
+            }
             if (tipsMatch) {
                 const cardsContainer = document.getElementById('trail-cards');
                 const tipsDiv = document.createElement('div');
@@ -140,8 +143,18 @@ function parseTrailData(markdownText) {
     const trails = [];
     console.log('原始文本:', markdownText);
     
-    // 按### **數字. 分割路線
-    const sections = markdownText.split(/### \*\*\d+\. /);
+    // 嘗試多種格式分割
+    let sections = markdownText.split(/### \*\*\d+\. /);
+    
+    // 如果第一種格式沒有結果，嘗試第二種格式
+    if (sections.length <= 1) {
+        sections = markdownText.split(/### \d+\. /);
+    }
+    
+    // 如果還是沒有結果，嘗試第三種格式（純數字格式）
+    if (sections.length <= 1) {
+        sections = markdownText.split(/\n(?=\d+\. )/);
+    }
     
     for (let i = 1; i < sections.length && i <= 3; i++) {
         const section = sections[i];
@@ -158,27 +171,27 @@ function parseTrailData(markdownText) {
         // 按行分割並提取資訊
         const lines = section.split('\n');
         lines.forEach(line => {
-            if (line.includes('難度')) {
+            if (line.includes('難度') && line.includes('﹕')) {
                 const parts = line.split('﹕');
                 if (parts.length > 1) {
                     trail.difficulty = parts[1].trim();
                 }
-            } else if (line.includes('路線')) {
+            } else if (line.includes('路線') && line.includes('﹕') && line.includes('→')) {
                 const parts = line.split('﹕');
                 if (parts.length > 1) {
                     trail.route = parts[1].trim();
                 }
-            } else if (line.includes('長度')) {
+            } else if (line.includes('長度') && line.includes('﹕')) {
                 const parts = line.split('﹕');
                 if (parts.length > 1) {
                     trail.length = parts[1].trim();
                 }
-            } else if (line.includes('交通')) {
+            } else if (line.includes('交通') && line.includes('﹕')) {
                 const parts = line.split('﹕');
                 if (parts.length > 1) {
                     trail.transport = parts[1].trim();
                 }
-            } else if (line.includes('特色')) {
+            } else if (line.includes('特色') && line.includes('﹕')) {
                 const parts = line.split('﹕');
                 if (parts.length > 1) {
                     trail.features = parts[1].trim();
@@ -260,7 +273,15 @@ async function initCardMap(mapElement, startPoint) {
         zoom: 12,
     });
     
-    geocoder.geocode({ address: startPoint + ", 香港" }, (results, status) => {
+    // 處理模糊起點
+    let searchAddress = startPoint;
+    if (startPoint.includes('附近') || startPoint.includes('乘車') || startPoint.includes('步行')) {
+        // 如果起點太模糊，只顯示香港中心
+        map.setCenter(hkCenter);
+        return;
+    }
+    
+    geocoder.geocode({ address: searchAddress + ", 香港" }, (results, status) => {
         if (status === "OK" && results[0]) {
             const position = results[0].geometry.location;
             map.setCenter(position);
@@ -270,6 +291,9 @@ async function initCardMap(mapElement, startPoint) {
                 position: position,
                 title: startPoint
             });
+        } else {
+            // 如果地址解析失敗，顯示香港中心
+            map.setCenter(hkCenter);
         }
     });
 }
