@@ -66,7 +66,7 @@ async function sendMessage() {
             method: "POST",
             headers: {
                 //Authorization是輸入你將要用的API Key
-                Authorization: "Bearer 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",
+                Authorization: "Bearer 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",
 
                 //"HTTP-Referer": "<YOUR_SITE_URL>", // Optional. Site URL for rankings on openrouter.ai.
                 //"X-Title": "<YOUR_SITE_NAME>", // Optional. Site title for rankings on openrouter.ai.
