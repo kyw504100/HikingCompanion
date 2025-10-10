@@ -12,7 +12,7 @@ function parseTrailData(markdownText) {
     
     // 如果還是沒有結果，嘗試第三種格式（純數字格式）
     if (sections.length <= 1) {
-        sections = markdownText.split(/\n(?=\d+\. )/);
+        sections = markdownText.split(/(?=\n\d+\. )/);
     }
     
     for (let i = 1; i < sections.length && i <= 3; i++) {
@@ -20,11 +20,27 @@ function parseTrailData(markdownText) {
         const trail = {};
         console.log(`處理第${i}段:`, section);
         
-        // 提取路線名稱和起點
-        const titleMatch = section.match(/^([^(]+)\s*\(起點:\s*([^)]+)\)/);
-        if (titleMatch) {
-            trail.name = titleMatch[1].trim();
-            trail.startPoint = titleMatch[2].trim();
+        // 提取路線名稱和起點 - 處理不同格式
+        let titleMatch = section.match(/\(起點:\s*([^)]+)\)/);
+        let nameMatch = section.match(/^([^\n]+)/);
+        
+        if (titleMatch && nameMatch) {
+            // 提取起點
+            trail.startPoint = titleMatch[1].trim();
+            
+            // 提取路線名稱，移除所有格式化字元
+            let rawName = nameMatch[1]
+                .replace(/\*+/g, '') // 移除星號
+                .replace(/\d+\.\s*/, '') // 移除數字編號
+                .replace(/\s*\([^)]*\)\s*\(起點:[^)]*\).*$/, '') // 移除後面的括號部分
+                .trim();
+            
+            // 如果名稱中有「外界稱為」，只取第一部分
+            if (rawName.includes('外界稱為') || rawName.includes('外界對這路線的統稱')) {
+                rawName = rawName.split(/\s*\(/)[0].trim();
+            }
+            
+            trail.name = rawName;
         }
         
         // 按行分割並提取資訊

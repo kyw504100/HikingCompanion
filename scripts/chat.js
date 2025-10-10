@@ -62,18 +62,18 @@ async function sendMessage() {
         `;
         //以下try入面的內容，是直接採用fetch code provided from API provider (copy typescript)
 
-        const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        const response = await fetch("https://api.deepseek.com/chat/completions", {
             method: "POST",
             headers: {
                 //Authorization是輸入你將要用的API Key
-                Authorization: "Bearer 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",
+                Authorization: "Bearer sk-53eb9b352ef94e70aefaf6cddc66efd8",
 
                 //"HTTP-Referer": "<YOUR_SITE_URL>", // Optional. Site URL for rankings on openrouter.ai.
                 //"X-Title": "<YOUR_SITE_NAME>", // Optional. Site title for rankings on openrouter.ai.
                 "Content-Type": "application/json",
             },
             body: JSON.stringify({
-                model: "deepseek/deepseek-chat-v3.1:free",
+                model: "deepseek-chat",
                 messages: [
                     {
                         role: "user",
@@ -104,12 +104,26 @@ async function sendMessage() {
         const trails = parseTrailData(markdownText);
         if (trails.length > 0) {
             createTrailCards(trails);
-            responseDiv.innerHTML = "<h3>為你推薦以下行山路線：</h3>";
+            
+            // 提取AI的開場回應
+            const introMatch = markdownText.match(/^([\s\S]*?)(?=\n\s*---\s*\n|\n\s*###|\n\s*\*\*\d+\.|\n\s*\d+\.)/);
+            const introText = introMatch ? introMatch[1].trim() : '';
+            
+            responseDiv.innerHTML = `
+                ${introText ? `<p style="margin-bottom: 20px;">${introText}</p>` : ''}
+                <h3>為你推薦以下行山路線：</h3>
+            `;
             
             // 提取和顯示行山小貼士
-            let tipsMatch = markdownText.match(/### \*\*.*?行山小貼士\*\*([\s\S]*?)(?=\n\n|有問題|希望|$)/);
+            let tipsMatch = markdownText.match(/### \*\*.*?行山小貼士\*\*([\s\S]*?)(?=\n\n|有問題|希望|需要|$)/);
             if (!tipsMatch) {
-                tipsMatch = markdownText.match(/### 行山小貼士([\s\S]*?)(?=\n\n|有問題|希望|$)/);
+                tipsMatch = markdownText.match(/### 行山小貼士([\s\S]*?)(?=\n\n|有問題|希望|需要|$)/);
+            }
+            if (!tipsMatch) {
+                tipsMatch = markdownText.match(/行山小貼士([\s\S]*?)(?=\n\n|有問題|希望|需要|慢慢行|$)/);
+            }
+            if (!tipsMatch) {
+                tipsMatch = markdownText.match(/\*\*行山小貼士\*\*([\s\S]*?)(?=\n\n|有問題|希望|需要|慢慢行|$)/);
             }
             if (tipsMatch) {
                 const cardsContainer = document.getElementById('trail-cards');
