@@ -1,1 +1,15 @@
 @import "tailwindcss";
+
+/* Preline UI */
+@source "../node_modules/preline/dist/*.js";
+@import "../node_modules/preline/variants.css";
+
+
+/* Flowbite */
+@source "../node_modules/flowbite";
+@import "flowbite/src/themes/default";
+
+
+/* Plugins */
+@plugin "@tailwindcss/forms";
+@plugin "flowbite/plugin";
