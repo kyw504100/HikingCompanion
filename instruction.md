@@ -1,5 +1,5 @@
 # How to Run?
 
-Make sure you have Node.js installed.  
+Make sure you have Node.js installed.  `npm install`
 
-Then run with `npx vite` at the command prompt within the root directory.
+Then run with `npm run dev` at the command prompt within the root directory.
