@@ -23,6 +23,7 @@ def recommend():
         if not user_msg:
             return jsonify({"error": "請輸入問題"}), 400
 
+        # 向量檢索
         q_emb = model.encode([user_msg]).astype('float32')
         faiss.normalize_L2(q_emb)
         _, indices = index.search(q_emb, 3)
@@ -47,15 +48,16 @@ def recommend():
                 "start_point": (row.get('start_transport_Ch', '') or '').split('，')[0].split('(')[0].strip() if row.get('start_transport_Ch') else "未知",
                 "length": length_str,
                 "duration": duration_str,
-                "geom_wkt": str(row.get('geom_wkt', ''))
+                "geom_wkt": str(row.get('geom_wkt', ''))  # 關鍵！傳路線給前端畫紅線
             })
 
+        # 簡單回應（可保留你原本的 DeepSeek 邏輯）
         ai_reply = f"已為你找到 {len(trails)} 條路線！例如：{trails[0]['name']}\n長度：{trails[0]['length']} | 時間：{trails[0]['duration']}"
 
         # 關鍵！一定要回傳 trails！
         return jsonify({
             "choices": [{"message": {"content": ai_reply}}],
-            "trails": trails  # 這行決定一切！
+            "trails": trails  # 這行決定卡片出現與否！
         })
 
     except Exception as e:
