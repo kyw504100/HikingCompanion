@@ -5,12 +5,10 @@ function parseTrailData(markdownText) {
     // 嘗試多種格式分割
     let sections = markdownText.split(/### \*\*\d+\. /);
     
-    // 如果第一種格式沒有結果，嘗試第二種格式
     if (sections.length <= 1) {
         sections = markdownText.split(/### \d+\. /);
     }
     
-    // 如果還是沒有結果，嘗試第三種格式（純數字格式）
     if (sections.length <= 1) {
         sections = markdownText.split(/(?=\n\d+\. )/);
     }
@@ -20,22 +18,19 @@ function parseTrailData(markdownText) {
         const trail = {};
         console.log(`處理第${i}段:`, section);
         
-        // 提取路線名稱和起點 - 處理不同格式
+        // 提取路線名稱和起點
         let titleMatch = section.match(/\(起點:\s*([^)]+)\)/);
         let nameMatch = section.match(/^([^\n]+)/);
         
         if (titleMatch && nameMatch) {
-            // 提取起點
             trail.startPoint = titleMatch[1].trim();
             
-            // 提取路線名稱，移除所有格式化字元
             let rawName = nameMatch[1]
-                .replace(/\*+/g, '') // 移除星號
-                .replace(/\d+\.\s*/, '') // 移除數字編號
-                .replace(/\s*\([^)]*\)\s*\(起點:[^)]*\).*$/, '') // 移除後面的括號部分
+                .replace(/\*+/g, '')
+                .replace(/\d+\.\s*/, '')
+                .replace(/\s*\([^)]*\)\s*\(起點:[^)]*\).*$/, '')
                 .trim();
             
-            // 如果名稱中有「外界稱為」，只取第一部分
             if (rawName.includes('外界稱為') || rawName.includes('外界對這路線的統稱')) {
                 rawName = rawName.split(/\s*\(/)[0].trim();
             }
@@ -108,9 +103,11 @@ function createTrailCards(trails) {
             </div>
         `;
         
+        // 關鍵修改：正確傳 startPoint 和 geom_wkt
         card.addEventListener('click', (event) => {
             if (!event.target.closest('.card-map')) {
-                toggleCard(card, trail.startPoint);
+                const point = trail.startPoint || trail.name || '香港';
+                toggleCard(card, point, trail.geom_wkt || '');
             }
         });
         
@@ -118,7 +115,8 @@ function createTrailCards(trails) {
     });
 }
 
-function toggleCard(card, startPoint) {
+// 關鍵修改：接受 geom_wkt 參數
+function toggleCard(card, startPoint = '香港島', geomWkt = '') {
     const isExpanded = card.classList.contains('expanded');
     
     document.querySelectorAll('.trail-card').forEach(c => {
@@ -129,12 +127,13 @@ function toggleCard(card, startPoint) {
         card.classList.add('expanded');
         const mapElement = card.querySelector('.card-map');
         setTimeout(() => {
-            initCardMap(mapElement, startPoint);
+            initCardMap(mapElement, startPoint, geomWkt);  // 傳 geom_wkt 進去！
         }, 300);
     }
 }
 
-async function initCardMap(mapElement, startPoint) {
+// 關鍵修改：接受 geom_wkt 參數
+async function initCardMap(mapElement, startPoint, geomWkt = '') {
     if (!mapElement || !startPoint) return;
     
     const { Map } = await google.maps.importLibrary("maps");
@@ -147,11 +146,43 @@ async function initCardMap(mapElement, startPoint) {
         center: hkCenter,
         zoom: 12,
     });
-    
-    // 處理模糊起點
+
+    // === 新增：畫出真實路線（紅色粗線）===
+    if (geomWkt && geomWkt.includes('LINESTRING')) {
+        try {
+            const coords = geomWkt
+                .replace(/^LINESTRING\s*\(/i, '')
+                .replace(')', '')
+                .split(',')
+                .map(p => {
+                    const [lng, lat] = p.trim().split(/\s+/).map(Number);
+                    return { lat, lng };
+                })
+                .filter(p => !isNaN(p.lat) && !isNaN(p.lng));
+
+            if (coords.length > 1) {
+                const polyline = new google.maps.Polyline({
+                    path: coords,
+                    geodesic: true,
+                    strokeColor: '#d4380d',
+                    strokeOpacity: 0.9,
+                    strokeWeight: 6
+                });
+                polyline.setMap(map);
+
+                const bounds = new google.maps.LatLngBounds();
+                coords.forEach(c => bounds.extend(c));
+                map.fitBounds(bounds);
+                map.setZoom(map.getZoom() - 1);
+            }
+        } catch (e) {
+            console.warn("WKT 解析失敗:", geomWkt, e);
+        }
+    }
+
+    // 原本的起點定位（保留）
     let searchAddress = startPoint;
     if (startPoint.includes('附近') || startPoint.includes('乘車') || startPoint.includes('步行')) {
-        // 如果起點太模糊，只顯示香港中心
         map.setCenter(hkCenter);
         return;
     }
@@ -167,7 +198,6 @@ async function initCardMap(mapElement, startPoint) {
                 title: startPoint
             });
         } else {
-            // 如果地址解析失敗，顯示香港中心
             map.setCenter(hkCenter);
         }
     });
