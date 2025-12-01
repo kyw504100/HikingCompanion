@@ -4,6 +4,9 @@ Make sure you have Node.js installed.  `npm install`
 
 Then run with `npm run dev` at the command prompt within the root directory.
 
+# 運行server
+python app.py
+
 # 創建新 venv（用 Python 3.12）
 python -m venv venv
 
