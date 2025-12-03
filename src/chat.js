@@ -1,3 +1,11 @@
+let enterPress = document.getElementById("userInput");
+enterPress.addEventListener("keypress", function(event) {
+    if (event.key === "Enter") {
+        event.preventDefault();
+        document.getElementById("sendButton").click();
+    }
+});
+
 async function sendMessage() {
     const input = document.getElementById("userInput").value;
     const responseDiv = document.getElementById("response");
