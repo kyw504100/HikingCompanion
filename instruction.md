@@ -1,34 +1,15 @@
-# How to Run?
+# How to Run? (Make sure you have Python 3.12 installed in you Computer)
 
-Make sure you have Node.js installed.  `npm install`
+1. Open 2 termals, 1 for frontend, 1 for backend
 
-Then run with `npm run dev` at the command prompt within the root directory.
+2. Go to the Backend Terminal 
+    2.1 --> Make sure your pip is updated(for first time).  `python -m pip install --upgrade pip`
+    2.2 --> Download required packages(for first time/everytime). `pip install -r requirements.txt`
+    2.3 --> Create a Virtual Environment(for first time). `python -m venv venv`
+    2.4 --> Activate the Virtual Environment. `venv\Scripts\activate`
+    2.5 --> Create the database. `python build_vector_db.py`
+    2.6 --> Run the backend. `python app.py`
 
-# 運行server
-python app.py
-
-# 創建新 venv（用 Python 3.12）
-python -m venv venv
-
-# 激活
-venv\Scripts\activate  # Windows
-
-# 升級 pip
-python -m pip install --upgrade pip
-
-# requirements.txt（Python 3.12 + Windows 100% 成功）
-pandas==2.2.3
-numpy==1.26.4
-faiss-cpu==1.8.0
-sentence-transformers==3.1.1
-flask==3.0.3
-flask-cors==5.0.0
-requests==2.32.3
-pandas
-pickle-mixin
-tqdm
-
-
-
-建立數據庫（有就不用建立）
-python build_vector_db.py
+3. Go to the Frontend Terminal    
+    3.1 --> Make sure you have Node.js installed.  `npm install`
+    3.2 --> Then run with `npm run dev` at the command prompt within the root directory.
