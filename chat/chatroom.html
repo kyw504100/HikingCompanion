@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hiking Companion Chatroom</title>
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/4.3.1/css/bootstrap.min.css" /> 
+    <link rel="stylesheet" href="../styles/layout.css">
+    <link href="/styles/tailwind.css" rel="stylesheet">
+
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+</head>
+<body>
+    <div class="container">
+        <h2>Chat - Hong Kong Hiking Companion</h2>
+
+        <div class="form-group">
+            <input type="text" class="form-control" id="userInput" placeholder="Please enter your question" />
+        </div>
+
+        <button class="btn btn-success" id="sendButton" onclick="sendMessage()">Ask!</button>
+        
+        <div id="response"></div>
+        <div id="trail-cards" class="trail-cards-container"></div>
+    </div>
+    
+    <!-- Google Maps 已替換為 Leaflet -->
+    <script src="../src/chat.js"></script>
+    <script src="../src/card.js"></script>
+    <script src="./node_modules/preline/dist/preline.js"></script>
+    <script src="./node_modules/flowbite/dist/flowbite.min.js"></script>
+</body>
+</html>

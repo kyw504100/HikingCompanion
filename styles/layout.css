@@ -1,0 +1,113 @@
+#response {
+    margin-top: 20px;
+    padding: 10px;
+    min-height: 50px;
+}
+#response h2 {
+    color: #d9534f; /* 路線名稱用淺紅色 */
+    font-size: 1.5em; /* 更大的字體 */
+    margin-top: 20px; /* 增加上邊距 */
+}
+#response h3{
+    color: #333;
+    font-size: 1.2em;
+}
+#response strong{
+    color: #d9534f;
+}
+#response ul{
+    padding-left: 20px;
+}
+#response li{
+    margin-bottom: 5px;
+}
+
+.map {
+    height: 200px;
+    width: 100%;
+    margin-top: 10px;
+}
+
+.trail-cards-container {
+    display: flex;
+    gap: 20px;
+    margin-top: 20px;
+    flex-wrap: wrap;
+}
+
+.trail-card {
+    background: #fff;
+    border: 2px solid #e0e0e0;
+    border-radius: 12px;
+    padding: 20px;
+    width: 300px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+.trail-card:hover {
+    border-color: #d9534f;
+    box-shadow: 0 4px 16px rgba(217,83,79,0.2);
+    transform: translateY(-2px);
+}
+
+.trail-card.expanded {
+    width: 100%;
+    border-color: #d9534f;
+}
+
+.card-title {
+    color: #d9534f;
+    font-size: 1.3em;
+    font-weight: bold;
+    margin-bottom: 10px;
+}
+
+.card-basic-info {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.difficulty {
+    background: #f8f9fa;
+    padding: 5px 10px;
+    border-radius: 20px;
+    font-size: 0.9em;
+    font-weight: bold;
+}
+
+.difficulty.初級 { background: #d4edda; color: #155724; }
+.difficulty.中級 { background: #fff3cd; color: #856404; }
+.difficulty.高級 { background: #f8d7da; color: #721c24; }
+
+.card-details {
+    display: none;
+    margin-top: 15px;
+    padding-top: 15px;
+    border-top: 1px solid #e0e0e0;
+}
+
+.trail-card.expanded .card-details {
+    display: block;
+}
+
+.click-hint {
+    text-align: center;
+    color: #6c757d;
+    font-size: 0.9em;
+    margin-top: 10px;
+}
+
+.trail-card.expanded .click-hint {
+    display: none;
+}
+
+.card-map {
+    height: 200px;
+    width: 100%;
+    margin-top: 15px;
+    border-radius: 8px;
+}

@@ -1,0 +1,259 @@
+function parseTrailData(markdownText) {
+    const trails = [];
+    console.log('原始文本:', markdownText);
+    
+    // 固定格式分割：### **1. 路線名稱**
+    let sections = markdownText.split(/### \*\*\d+\. /);
+    
+    console.log('分割結果:', sections.length, '個段落');
+    
+    for (let i = 1; i < sections.length && i <= 3; i++) {
+        const section = sections[i];
+        const trail = {};
+        console.log(`處理第${i}段:`, section);
+        
+        // 提取路線名稱和起點 - 固定格式：路線名稱** (起點: 起點名稱)
+        const titleMatch = section.match(/^([^*]+)\*\*\s*\(起點:\s*([^)]+)\)/);
+        if (titleMatch) {
+            trail.name = titleMatch[1].trim();
+            trail.startPoint = titleMatch[2].trim();
+        }
+        
+        // 按行分割並提取資訊 - 固定格式
+        const lines = section.split('\n');
+        lines.forEach(line => {
+            const cleanLine = line.replace(/[*#．]+/g, '').trim();
+            
+            if (cleanLine.includes('難度﹕')) {
+                trail.difficulty = cleanLine.split('﹕')[1]?.trim() || '未知';
+            } else if (cleanLine.includes('路線﹕')) {
+                trail.route = cleanLine.split('﹕')[1]?.trim() || '未知';
+            } else if (cleanLine.includes('長度＆時長﹕')) {
+                trail.length = cleanLine.split('﹕')[1]?.trim() || '未知';
+            } else if (cleanLine.includes('交通﹕')) {
+                trail.transport = cleanLine.split('﹕')[1]?.trim() || '未知';
+            } else if (cleanLine.includes('特色﹕')) {
+                trail.features = cleanLine.split('﹕')[1]?.trim() || '未知';
+            }
+        });
+        
+        console.log('解析結果:', trail);
+        
+        if (trail.name && trail.startPoint) {
+            trails.push(trail);
+            console.log(`成功解析第${i}條路線:`, trail.name);
+        } else {
+            console.log(`第${i}條路線解析失敗:`, { name: trail.name, startPoint: trail.startPoint });
+        }
+    }
+    
+    console.log('最終trails:', trails);
+    return trails;
+}
+
+function createTrailCards(trails) {
+    const cardsContainer = document.getElementById('trail-cards');
+    cardsContainer.innerHTML = '';
+    
+    trails.forEach((trail, index) => {
+        const card = document.createElement('div');
+        card.className = 'trail-card';
+        
+        // 處理不同數據格式（RAG vs V3）
+        const name = trail.name || trail.Trail_name_Ch || '未知路線';
+        const difficulty = trail.difficulty || trail.Difficult_Ch || '未知';
+        const startPoint = trail.startPoint || trail.start_point || '未知';
+        const route = trail.route || `${startPoint} → ${name}`;
+        const length = trail.length || '未知';
+        const transport = trail.transport || '未知';
+        const features = trail.features || trail.introduction_Ch || '未知';
+        
+        card.innerHTML = `
+            <div class="card-title">${name}</div>
+            <div class="card-basic-info">
+                <span><strong>難度:</strong> ${difficulty}</span>
+                <span><strong>起點:</strong> ${startPoint}</span>
+            </div>
+            <div class="click-hint">點擊查看詳細資料</div>
+            <div class="card-details">
+                ${route ? `<p><strong>路線:</strong> ${route}</p>` : ''}
+                ${length ? `<p><strong>長度＆時長:</strong> ${length}</p>` : ''}
+                ${transport ? `<p><strong>交通:</strong> ${transport}</p>` : ''}
+                ${features ? `<p><strong>特色:</strong> ${features}</p>` : ''}
+                <div class="card-map" id="cardMap${index + 1}" onclick="event.stopPropagation();"></div>
+            </div>
+        `;
+        
+        card.addEventListener('click', (event) => {
+            if (!event.target.closest('.card-map')) {
+                toggleCard(card, startPoint, trail.geom_wkt || '');
+            }
+        });
+        
+        cardsContainer.appendChild(card);
+    });
+}
+
+function toggleCard(card, startPoint, geomWkt = '') {
+    const isExpanded = card.classList.contains('expanded');
+    
+    document.querySelectorAll('.trail-card').forEach(c => {
+        c.classList.remove('expanded');
+    });
+    
+    if (!isExpanded) {
+        card.classList.add('expanded');
+        const mapElement = card.querySelector('.card-map');
+        setTimeout(() => {
+            initCardMap(mapElement, startPoint, geomWkt);
+        }, 300);
+    }
+}
+
+async function initCardMap(mapElement, startPoint, geomWkt = '') {
+    if (!mapElement || !startPoint) return;
+    
+    const hkCenter = [22.3193, 114.1694];
+    const map = L.map(mapElement).setView(hkCenter, 12);
+    
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+    
+    // 優先使用RAG的真實geom_wkt數據
+    if (geomWkt && geomWkt.includes('LINESTRING')) {
+        try {
+            console.log('使用RAG真實路線數據:', geomWkt);
+            const coords = geomWkt
+                .replace(/^LINESTRING\s*\(/i, '')
+                .replace(')', '')
+                .split(',')
+                .map(p => {
+                    const [lng, lat] = p.trim().split(/\s+/).map(Number);
+                    return [lat, lng]; // Leaflet格式: [lat, lng]
+                })
+                .filter(p => !isNaN(p[0]) && !isNaN(p[1]));
+
+            if (coords.length > 1) {
+                // 繪製真實路線（紅色粗線）
+                const polyline = L.polyline(coords, {
+                    color: '#d4380d',
+                    weight: 6,
+                    opacity: 0.9
+                }).addTo(map);
+                
+                // 起點標記（綠色）
+                L.marker(coords[0], {
+                    icon: L.icon({
+                        iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png',
+                        shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+                        iconSize: [25, 41],
+                        iconAnchor: [12, 41],
+                        popupAnchor: [1, -34],
+                        shadowSize: [41, 41]
+                    })
+                }).addTo(map).bindPopup(`<b>起點:</b> ${startPoint}`);
+                
+                // 終點標記（紅色）
+                const endPoint = coords[coords.length - 1];
+                L.marker(endPoint, {
+                    icon: L.icon({
+                        iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
+                        shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+                        iconSize: [25, 41],
+                        iconAnchor: [12, 41],
+                        popupAnchor: [1, -34],
+                        shadowSize: [41, 41]
+                    })
+                }).addTo(map).bindPopup('<b>終點</b>');
+                
+                map.fitBounds(polyline.getBounds(), { padding: [20, 20] });
+                return; // 成功使用RAG數據，直接返回
+            }
+        } catch (e) {
+            console.warn('RAG路線解析失敗:', e);
+        }
+    }
+    
+    // 後備：使用V3的模擬數據
+    console.log('使用V3模擬路線數據');
+    const trailData = getTrailCoordinates(startPoint);
+    
+    if (trailData.coordinates && trailData.coordinates.length > 0) {
+        const polyline = L.polyline(trailData.coordinates, {
+            color: '#d4380d',
+            weight: 6,
+            opacity: 0.8
+        }).addTo(map);
+        
+        L.marker(trailData.coordinates[0], {
+            icon: L.icon({
+                iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png',
+                shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+                iconSize: [25, 41],
+                iconAnchor: [12, 41],
+                popupAnchor: [1, -34],
+                shadowSize: [41, 41]
+            })
+        }).addTo(map).bindPopup(`<b>起點:</b> ${startPoint}`);
+        
+        const endPoint = trailData.coordinates[trailData.coordinates.length - 1];
+        L.marker(endPoint, {
+            icon: L.icon({
+                iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
+                shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+                iconSize: [25, 41],
+                iconAnchor: [12, 41],
+                popupAnchor: [1, -34],
+                shadowSize: [41, 41]
+            })
+        }).addTo(map).bindPopup('<b>終點</b>');
+        
+        map.fitBounds(polyline.getBounds(), { padding: [20, 20] });
+    } else {
+        const startCoords = getLocationCoordinates(startPoint);
+        L.marker(startCoords).addTo(map).bindPopup(`<b>${startPoint}</b>`);
+        map.setView(startCoords, 14);
+    }
+}
+
+// V3的模擬路線數據（後備使用）
+function getTrailCoordinates(startPoint) {
+    console.log('尋找路線數據:', startPoint);
+    
+    const mockTrails = {
+        '石澳': { name: '龍脊', coordinates: [[22.2461, 114.2536], [22.2489, 114.2578], [22.2512, 114.2634], [22.2534, 114.2689]] },
+        '龍脊': { name: '龍脊', coordinates: [[22.2461, 114.2536], [22.2489, 114.2578], [22.2512, 114.2634], [22.2534, 114.2689]] },
+        '大潭': { name: '大潭水塘', coordinates: [[22.2234, 114.2156], [22.2267, 114.2189], [22.2298, 114.2223], [22.2234, 114.2156]] },
+        '山頂': { name: '太平山頂環迴步行徑', coordinates: [[22.2706, 114.1492], [22.2723, 114.1456], [22.2745, 114.1423], [22.2706, 114.1492]] },
+        '太平山': { name: '太平山頂環迴步行徑', coordinates: [[22.2706, 114.1492], [22.2723, 114.1456], [22.2745, 114.1423], [22.2706, 114.1492]] },
+        '城門': { name: '城門水塘', coordinates: [[22.3967, 114.1344], [22.3989, 114.1378], [22.4012, 114.1412], [22.3967, 114.1344]] },
+        '獅子山': { name: '獅子山', coordinates: [[22.3456, 114.1789], [22.3489, 114.1823], [22.3523, 114.1856]] },
+        '飛鵝山': { name: '飛鵝山', coordinates: [[22.3234, 114.2456], [22.3267, 114.2489], [22.3298, 114.2523]] },
+        '沙田': { name: '道風山徑', coordinates: [[22.3817, 114.1878], [22.3834, 114.1895], [22.3817, 114.1878]] },
+        '火炭': { name: '九肚山自然徑', coordinates: [[22.3967, 114.1944], [22.3989, 114.1978], [22.4012, 114.2012], [22.3817, 114.1878]] }
+    };
+    
+    for (const [key, trail] of Object.entries(mockTrails)) {
+        if (startPoint.includes(key)) {
+            console.log('匹配到路線:', trail.name);
+            return trail;
+        }
+    }
+    
+    return { name: '預設路線', coordinates: [[22.3193, 114.1694], [22.3223, 114.1724], [22.3253, 114.1754]] };
+}
+
+function getLocationCoordinates(locationName) {
+    const locations = {
+        '石澳': [22.2461, 114.2536], '大潭': [22.2234, 114.2156], '山頂': [22.2706, 114.1492],
+        '太平山': [22.2706, 114.1492], '城門': [22.3967, 114.1344], '沙田': [22.3817, 114.1878],
+        '火炭': [22.3967, 114.1944], '獅子山': [22.3456, 114.1789], '飛鵝山': [22.3234, 114.2456]
+    };
+    
+    for (const [key, coords] of Object.entries(locations)) {
+        if (locationName.includes(key)) return coords;
+    }
+    
+    return [22.3193, 114.1694];
+}
