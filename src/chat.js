@@ -47,6 +47,8 @@ async function sendMessage() {
         }
 
         const markdownText = data.choices?.[0]?.message?.content || "No response received.";
+        console.log("AI 原始生成文本:", markdownText);
+
         
         // 解析路線資料並創建卡片（V3模式）
         let trails = [];
