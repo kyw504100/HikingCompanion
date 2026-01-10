@@ -97,16 +97,15 @@ function createTrailCards(trails) {
 function toggleCard(card, startPoint, geomWkt = '') {
     const isExpanded = card.classList.contains('expanded');
     
-    document.querySelectorAll('.trail-card').forEach(c => {
-        c.classList.remove('expanded');
-    });
-    
+    // 不再關閉其他卡片，只切換當前卡片
     if (!isExpanded) {
         card.classList.add('expanded');
         const mapElement = card.querySelector('.card-map');
         setTimeout(() => {
             initCardMap(mapElement, startPoint, geomWkt);
         }, 300);
+    } else {
+        card.classList.remove('expanded');
     }
 }
 
