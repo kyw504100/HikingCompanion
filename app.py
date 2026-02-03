@@ -31,12 +31,23 @@ def recommend():
             ai_data = ai_response.json()
             ai_content = ai_data.get('choices', [{}])[0].get('message', {}).get('content', '')
             print("獲取AI回應成功")
+            
+            # 檢查AI是否拒絕了請求（支援中英文）
+            if ("此聊天只適用於詢問行山相關的問題" in ai_content or 
+                "This chat is only for hiking-related questions" in ai_content or
+                "only for hiking" in ai_content or
+                "hiking-related" in ai_content):
+                print("AI拒絕了非行山相關問題")
+                return jsonify({
+                    "choices": [{"message": {"content": ai_content}}]
+                })
+                
         except Exception as e:
             print(f"Node.js後端不可用，使用簡單回應: {e}")
-            # 如果Node.js後端不可用，生成嚴格的V3格式回應
-            # 檢查是否為行山相關問題
-            hiking_keywords = ['行山', '登山', '山徑', '路線', '遠足', '健行', '山頂', '風景', '難度', '初學', '推薦']
-            if not any(keyword in user_msg for keyword in hiking_keywords):
+            # 如果Node.js後端不可用，檢查是否為行山相關問題
+            hiking_keywords = ['行山', '登山', '山徑', '路線', '遠足', '健行', '山頂', '風景', '難度', '初學', '推薦',
+                             'hiking', 'trail', 'mountain', 'trek', 'hike', 'climb', 'peak', 'route']
+            if not any(keyword.lower() in user_msg.lower() for keyword in hiking_keywords):
                 return jsonify({
                     "choices": [{"message": {"content": "此聊天只適用於詢問行山相關的問題。"}}]
                 })

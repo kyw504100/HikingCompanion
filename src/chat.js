@@ -48,12 +48,16 @@ async function sendMessage() {
 
         const markdownText = data.choices?.[0]?.message?.content || "No response received.";
         console.log("AI 原始生成文本:", markdownText);
-
-        let check_related = markdownText.includes("此聊天只適用於詢問行山相關的問題");
+        let check_related = markdownText.includes("此聊天只適用於詢問行山相關的問題") || 
+                            markdownText.includes("This chat is only for hiking-related questions") || 
+                            markdownText.includes("only for hiking") || 
+                            markdownText.includes("hiking-related");
+        
         if(check_related){
-            responseDiv.innerHTML = "此聊天只適用於詢問行山相關的問題";
+            responseDiv.innerHTML = markdownText;
         }
         else{
+
             // 解析路線資料並創建卡片（V3模式）
             let trails = [];
             if (data.trails && Array.isArray(data.trails) && data.trails.length > 0) {
@@ -108,6 +112,7 @@ async function sendMessage() {
             }
         }
         
+
     } catch (error) {
         responseDiv.innerHTML = "Error: " + error.message;
         console.error(error);
