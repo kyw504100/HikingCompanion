@@ -7,7 +7,7 @@ enterPress.addEventListener("keypress", function(event) {
 });
 
 async function sendMessage() {
-    const input = document.getElementById("userInput").value;
+    const input = document.getElementById("userInput").value.trim();
     const responseDiv = document.getElementById("response");
 
     if (!input) {
@@ -19,9 +19,6 @@ async function sendMessage() {
 
     const cardsContainer = document.getElementById('trail-cards');
     if (cardsContainer) cardsContainer.innerHTML = '';
-
-    // 清空舊地圖
-    document.querySelectorAll('.card-map').forEach(el => el.innerHTML = '');
 
     try {
         // 優先嘗試RAG後端（增強版）
