@@ -51,9 +51,9 @@ function parseTrailData(markdownText) {
     return trails;
 }
 
-function createTrailCards(trails) {
-    const cardsContainer = document.getElementById('trail-cards');
-    cardsContainer.innerHTML = '';
+function createTrailCards(trails, container) {
+    const cardsContainer = container || document.getElementById('trail-cards');
+    if (!cardsContainer) return;
     
     trails.forEach((trail, index) => {
         const card = document.createElement('div');

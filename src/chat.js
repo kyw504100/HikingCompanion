@@ -1,4 +1,6 @@
 let enterPress = document.getElementById("userInput");
+let conversationHistory = [];
+
 enterPress.addEventListener("keypress", function(event) {
     if (event.key === "Enter") {
         event.preventDefault();
@@ -6,22 +8,85 @@ enterPress.addEventListener("keypress", function(event) {
     }
 });
 
+// 用戶輸入時實時顯示
+enterPress.addEventListener("input", function() {
+    const input = this.value.trim();
+    const previewDiv = document.getElementById("userInputPreview");
+    
+    if (input) {
+        if (!previewDiv) {
+            const preview = document.createElement('div');
+            preview.id = "userInputPreview";
+            preview.className = "message message-user";
+            preview.innerHTML = `<div class="message-bubble">${escapeHtml(input)}</div>`;
+            document.getElementById("chatMessages").appendChild(preview);
+            scrollToBottom();
+        } else {
+            previewDiv.querySelector('.message-bubble').textContent = input;
+        }
+    } else if (previewDiv) {
+        previewDiv.remove();
+    }
+});
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+function scrollToBottom() {
+    const chatMessages = document.getElementById("chatMessages");
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+function showTypingIndicator() {
+    const typingDiv = document.createElement('div');
+    typingDiv.id = "typingIndicator";
+    typingDiv.className = "message message-ai";
+    typingDiv.innerHTML = `
+        <div class="message-bubble">
+            <div class="typing-indicator">
+                <div class="typing-dot"></div>
+                <div class="typing-dot"></div>
+                <div class="typing-dot"></div>
+            </div>
+        </div>
+    `;
+    document.getElementById("chatMessages").appendChild(typingDiv);
+    scrollToBottom();
+}
+
+function removeTypingIndicator() {
+    const typingDiv = document.getElementById("typingIndicator");
+    if (typingDiv) typingDiv.remove();
+}
+
 async function sendMessage() {
     const input = document.getElementById("userInput").value.trim();
-    const responseDiv = document.getElementById("response");
+    const chatMessages = document.getElementById("chatMessages");
 
-    if (!input) {
-        responseDiv.innerHTML = "Please enter a message.";
-        return;
-    }
+    if (!input) return;
 
-    responseDiv.innerHTML = '<div role="status" class="max-w-sm animate-pulse"><div class="h-2.5 bg-gray-200 rounded-full dark:bg-gray-700 w-48 mb-4"></div><div class="h-2 bg-gray-200 rounded-full dark:bg-gray-700 max-w-[360px] mb-2.5"></div><div class="h-2 bg-gray-200 rounded-full dark:bg-gray-700 mb-2.5"></div><div class="h-2 bg-gray-200 rounded-full dark:bg-gray-700 max-w-[330px] mb-2.5"></div><div class="h-2 bg-gray-200 rounded-full dark:bg-gray-700 max-w-[300px] mb-2.5"></div><div class="h-2 bg-gray-200 rounded-full dark:bg-gray-700 max-w-[360px]"></div><span class="sr-only">Loading...</span></div>';
-
-    const cardsContainer = document.getElementById('trail-cards');
-    if (cardsContainer) cardsContainer.innerHTML = '';
+    // 移除預覽，添加正式用戶消息
+    const previewDiv = document.getElementById("userInputPreview");
+    if (previewDiv) previewDiv.remove();
+    
+    const userMessage = document.createElement('div');
+    userMessage.className = "message message-user";
+    userMessage.innerHTML = `<div class="message-bubble">${escapeHtml(input)}</div>`;
+    chatMessages.appendChild(userMessage);
+    
+    conversationHistory.push({ role: 'user', content: input });
+    
+    // 清空輸入框
+    document.getElementById("userInput").value = '';
+    
+    // 顯示打字動畫
+    showTypingIndicator();
+    scrollToBottom();
 
     try {
-        // 優先嘗試RAG後端（增強版）
         let data;
         try {
             const ragResponse = await fetch("http://127.0.0.1:5000/api/recommend", {
@@ -33,7 +98,6 @@ async function sendMessage() {
             console.log("RAG API 回應:", data);
         } catch (ragError) {
             console.log("RAG後端不可用，使用Node.js後端");
-            // 後備：使用Node.js後端（V3模式）
             const nodeResponse = await fetch("http://localhost:3001/api/chat", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -43,43 +107,55 @@ async function sendMessage() {
             console.log("Node.js API 回應:", data);
         }
 
+        removeTypingIndicator();
+
         const markdownText = data.choices?.[0]?.message?.content || "No response received.";
         console.log("AI 原始生成文本:", markdownText);
+        
+        conversationHistory.push({ role: 'assistant', content: markdownText });
+        
         let check_related = markdownText.includes("此聊天只適用於詢問行山相關的問題") || 
                             markdownText.includes("This chat is only for hiking-related questions") || 
                             markdownText.includes("only for hiking") || 
                             markdownText.includes("hiking-related");
         
+        const aiMessage = document.createElement('div');
+        aiMessage.className = "message message-ai";
+        
         if(check_related){
-            responseDiv.innerHTML = markdownText;
-        }
-        else{
-
-            // 解析路線資料並創建卡片（V3模式）
+            aiMessage.innerHTML = `<div class="message-bubble">${markdownText}</div>`;
+            chatMessages.appendChild(aiMessage);
+        } else {
             let trails = [];
             if (data.trails && Array.isArray(data.trails) && data.trails.length > 0) {
-                // RAG模式：使用真實數據
                 trails = data.trails;
                 console.log("使用RAG真實數據:", trails);
             } else {
-                // V3模式：解析AI回應
                 trails = parseTrailData(markdownText);
                 console.log("使用V3解析模式:", trails);
             }
             
             if (trails.length > 0) {
-                createTrailCards(trails);
-                
-                // 提取AI的開場回應（V3模式）
                 const introMatch = markdownText.match(/^([\s\S]*?)(?=\n\s*---\s*\n|\n\s*###|\n\s*\*\*\d+\.|\n\s*\d+\.)/);
                 const introText = introMatch ? introMatch[1].trim() : '';
                 
-                responseDiv.innerHTML = `
-                    ${introText ? `<p style="margin-bottom: 20px;">${introText}</p>` : ''}
-                    <h3>為你推薦以下行山路線：</h3>
+                aiMessage.innerHTML = `
+                    <div class="message-bubble">
+                        ${introText ? `<p style="margin-bottom: 15px;">${introText}</p>` : ''}
+                        <p style="font-weight: 600; margin-bottom: 10px;">為你推薦以下行山路線：</p>
+                    </div>
                 `;
+                chatMessages.appendChild(aiMessage);
                 
-                // 提取和顯示行山小貼士（V3模式）
+                // 創建路線卡片容器
+                const cardsContainer = document.createElement('div');
+                cardsContainer.className = 'trail-cards-container';
+                cardsContainer.style.marginLeft = '20px';
+                chatMessages.appendChild(cardsContainer);
+                
+                createTrailCards(trails, cardsContainer);
+                
+                // 提取和顯示行山小貼士
                 let tipsMatch = markdownText.match(/### \*\*.*?行山小貼士\*\*([\s\S]*?)(?=\n\n|有問題|希望|需要|$)/);
                 if (!tipsMatch) {
                     tipsMatch = markdownText.match(/### 行山小貼士([\s\S]*?)(?=\n\n|有問題|希望|需要|$)/);
@@ -93,25 +169,28 @@ async function sendMessage() {
                 if (tipsMatch) {
                     const tipsDiv = document.createElement('div');
                     tipsDiv.innerHTML = `
-                        <div style="margin-top: 30px; padding: 20px; background: #f8f9fa; border-radius: 10px; border-left: 4px solid #d9534f;">
+                        <div style="margin: 20px 0 20px 20px; padding: 20px; background: #f8f9fa; border-radius: 10px; border-left: 4px solid #d9534f;">
                             <h4 style="color: #d9534f; margin-bottom: 15px;">🏞️ 行山小貼士</h4>
                             ${marked.parse(tipsMatch[1].trim())}
                         </div>
                     `;
-                    cardsContainer.appendChild(tipsDiv);
+                    chatMessages.appendChild(tipsDiv);
                 }
             } else {
-                // 如果解析失敗，顯示原始內容但隱藏地圖
-                responseDiv.innerHTML = marked.parse(markdownText);
-                document.querySelectorAll('.map').forEach(map => {
-                    map.style.display = 'none';
-                });
+                aiMessage.innerHTML = `<div class="message-bubble">${marked.parse(markdownText)}</div>`;
+                chatMessages.appendChild(aiMessage);
             }
         }
         
+        scrollToBottom();
 
     } catch (error) {
-        responseDiv.innerHTML = "Error: " + error.message;
+        removeTypingIndicator();
+        const errorMessage = document.createElement('div');
+        errorMessage.className = "message message-ai";
+        errorMessage.innerHTML = `<div class="message-bubble">Error: ${error.message}</div>`;
+        chatMessages.appendChild(errorMessage);
         console.error(error);
+        scrollToBottom();
     }
 }
