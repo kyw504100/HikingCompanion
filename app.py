@@ -28,7 +28,7 @@ CORS(app)
 
 # ========== CONFIG ==========
 DB_CONFIG = {
-    'dbname': 'test',  # ← 修正資料庫名稱
+    'dbname': 'trails',  # ← 修正資料庫名稱
     'user': 'postgres',
     'password': '1234',
     'host': 'localhost',
