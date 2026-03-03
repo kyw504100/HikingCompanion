@@ -451,13 +451,12 @@ def sql_keyword_search(conn, user_msg, filters=None, limit=5):
 
 def format_trail_for_frontend(row, lang='zh'):
     try:
-        # ← 全部改為小寫欄位名
         length_m = row.get('length_m')
         length_str = f"{round(float(length_m) / 1000, 1)} km" if length_m else "Unknown"
         duration = row.get('duration_hours')
         duration_str = f"{float(duration):.1f} hours" if (duration and str(duration).strip() != '') else "Unknown"
 
-        # === GeoJSON 處理（優先 PostGIS） ===
+        # === GeoJSON 處理 ===
         geojson = None
         if row.get('geojson') and isinstance(row['geojson'], dict):
             geojson = row['geojson']
@@ -481,49 +480,54 @@ def format_trail_for_frontend(row, lang='zh'):
         wkt = row.get('geom_wkt_text') or row.get('geom_wkt_wgs84', '')
 
         if lang == 'en':
-            name = row.get('trail_name_en') or row.get('trail_name_ch') or 'Unknown Trail'
-            difficulty = row.get('difficult_en') or row.get('difficult_ch') or 'Unknown'
+            name          = row.get('trail_name_en') or row.get('trail_name_ch') or 'Unknown Trail'
+            difficulty    = row.get('difficult_en') or row.get('difficult_ch') or 'Unknown'
             start_transport = row.get('start_transport_en') or row.get('start_transport_ch') or 'Unknown'
-            intro = row.get('introduction_en') or row.get('introduction_ch') or ''
-            start_point = str(start_transport).split(',')[0].split('(')[0].strip()
-            features_text = str(intro)[:200] + "..." if (intro and str(intro).strip() and str(intro).lower() != 'none') else "(No detailed description available)"
+            intro         = row.get('introduction_en') or row.get('introduction_ch') or ''
+            start_point   = str(start_transport).split(',')[0].split('(')[0].strip()
+
+
+            features_text = str(intro) if (intro and str(intro).strip() and str(intro).lower() != 'none') else "(No detailed description available)"
 
             return {
-                "id": row.get('trail_id'),
-                "name": name,
+                "id":         row.get('trail_id'),
+                "name":       name,
                 "difficulty": difficulty,
                 "startPoint": start_point,
-                "route": f"{start_point} → {name}",
-                "length": f"{length_str} / ~{duration_str}",
-                "transport": f"Outbound: {str(start_transport)[:120]}...",
-                "features": features_text,
-                "geom_wkt": wkt,
-                "geojson": geojson
+                "route":      f"{start_point} → {name}",
+                "length":     f"{length_str} / ~{duration_str}",
+                "transport":  f"Outbound: {str(start_transport)}",   
+                "features":   features_text,
+                "geom_wkt":   wkt,
+                "geojson":    geojson
             }
         else:
-            name = row.get('trail_name_ch') or '未知路線'
-            difficulty = row.get('difficult_ch') or '未知'
+            name          = row.get('trail_name_ch') or '未知路線'
+            difficulty    = row.get('difficult_ch') or '未知'
             start_transport = row.get('start_transport_ch') or '未知'
-            intro = row.get('introduction_ch') or ''
-            start_point = str(start_transport).split('，')[0].split('(')[0].strip()
-            features_text = str(intro)[:200] + "..." if (intro and str(intro).strip() and str(intro).lower() != 'none') else "（資料庫暫無詳細介紹）"
-            length_num = round(float(length_m) / 1000, 1) if length_m else 0
+            intro         = row.get('introduction_ch') or ''
+            start_point   = str(start_transport).split('，')[0].split('(')[0].strip()
+            length_num    = round(float(length_m) / 1000, 1) if length_m else 0
+
+      
+            features_text = str(intro) if (intro and str(intro).strip() and str(intro).lower() != 'none') else "（資料庫暫無詳細介紹）"
 
             return {
-                "id": row.get('trail_id'),
-                "name": name,
+                "id":         row.get('trail_id'),
+                "name":       name,
                 "difficulty": difficulty,
                 "startPoint": start_point,
-                "route": f"{start_point} → {name}",
-                "length": f"{length_num} 公里 / 約{duration_str}",
-                "transport": f"去程：{str(start_transport)[:120]}...",
-                "features": features_text,
-                "geom_wkt": wkt,
-                "geojson": geojson
+                "route":      f"{start_point} → {name}",
+                "length":     f"{length_num} 公里 / 約{duration_str}",
+                "transport":  f"去程：{str(start_transport)}",        
+                "features":   features_text,
+                "geom_wkt":   wkt,
+                "geojson":    geojson
             }
     except Exception as e:
         print(f"format error: {e}")
         return {}
+
 
 
 @app.route('/api/recommend', methods=['POST'])
