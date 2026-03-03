@@ -27,13 +27,13 @@ CORS(app)
 
 # ========== CONFIG ==========
 DB_CONFIG = {
-    'dbname': 'hiking_trails',
+    'dbname': 'trails',
     'user': 'postgres',
     'password': '1234',
     'host': 'localhost',
     'port': '5432'
 }
-TABLE_NAME = 'trails'
+TABLE_NAME = 'hiking_trails'
 INDEX_PATH = 'faiss_db/index.faiss'
 METADATA_PATH = 'faiss_db/metadata.pkl'
 API_KEY = 'sk-53eb9b352ef94e70aefaf6cddc66efd8'

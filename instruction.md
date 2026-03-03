@@ -3,7 +3,7 @@
 1. Open 2 termals, 1 for frontend, 1 for backend
 
 2. Go to the Backend Terminal 
-    2.1 --> Make sure your pip is updated(for first time).  `python -m pip install --upgrade pip`
+    2.1 --> Make sure your pip is updated(for first time/everytime).  `python -m pip install --upgrade pip`
     2.2 --> Download required packages(for first time/everytime). `pip install -r requirements.txt`
     2.3 --> Create a Virtual Environment(for first time). `python -m venv venv`
     2.4 --> Activate the Virtual Environment. `venv\Scripts\activate`
