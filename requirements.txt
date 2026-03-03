@@ -8,3 +8,4 @@ requests==2.32.3
 pandas
 pickle-mixin
 tqdm
+psycopg2-binary
