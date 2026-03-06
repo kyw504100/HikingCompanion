@@ -65,6 +65,7 @@ function removeTypingIndicator() {
 async function sendMessage() {
     const input = document.getElementById("userInput").value.trim();
     const chatMessages = document.getElementById("chatMessages");
+    const sendButton = document.getElementById("sendButton");
 
     if (!input) return;
 
@@ -81,6 +82,7 @@ async function sendMessage() {
     
     // 清空輸入框
     document.getElementById("userInput").value = '';
+    sendButton.disabled = true;
     
     // 顯示打字動畫
     showTypingIndicator();
@@ -125,6 +127,7 @@ async function sendMessage() {
         if(check_related){
             aiMessage.innerHTML = `<div class="message-bubble">${markdownText}</div>`;
             chatMessages.appendChild(aiMessage);
+            sendButton.disabled = false;
         } else {
             let trails = [];
             if (data.trails && Array.isArray(data.trails) && data.trails.length > 0) {
@@ -192,5 +195,7 @@ async function sendMessage() {
         chatMessages.appendChild(errorMessage);
         console.error(error);
         scrollToBottom();
+    } finally {
+        sendButton.disabled = false;
     }
 }
