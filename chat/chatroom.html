@@ -48,6 +48,11 @@
         #sendButton { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; width: 45px; height: 45px; border-radius: 50%; cursor: pointer; transition: all 0.3s; display: flex; align-items: center; justify-content: center; }
         #sendButton:hover:not(:disabled) { transform: scale(1.1); box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4); }
         #sendButton:disabled { opacity: 0.5; cursor: not-allowed; }
+        #clearButton { background: #e0e0e0; color: #666; border: none; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; transition: all 0.3s; display: flex; align-items: center; justify-content: center; position: relative; }
+        #clearButton:hover:not(:disabled) { background: #ff6b6b; color: white; transform: scale(1.1); }
+        #clearButton:disabled { opacity: 0.5; cursor: not-allowed; }
+        #clearButton .tooltip { visibility: hidden; background: #333; color: white; text-align: center; padding: 5px 10px; border-radius: 6px; position: absolute; bottom: 120%; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 12px; opacity: 0; transition: opacity 0.3s; }
+        #clearButton:hover:not(:disabled) .tooltip { visibility: visible; opacity: 1; }
         .typing-indicator { display: flex; gap: 5px; padding: 15px; }
         .typing-dot { width: 8px; height: 8px; background: #999; border-radius: 50%; animation: typing 1.4s infinite; }
         .typing-dot:nth-child(2) { animation-delay: 0.2s; }
@@ -97,6 +102,12 @@
         
         <div class="chat-input-container">
             <div class="input-wrapper">
+                <button id="clearButton" onclick="clearHistory()">
+                    <span class="tooltip">Clear History</span>
+                    <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
+                    </svg>
+                </button>
                 <input type="text" id="userInput" placeholder="輸入你的問題... (支援中英文)" />
                 <button id="sendButton" onclick="sendMessage()">
                     <svg width="20" height="20" fill="white" viewBox="0 0 24 24">

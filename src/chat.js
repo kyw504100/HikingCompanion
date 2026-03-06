@@ -1,6 +1,25 @@
 let enterPress = document.getElementById("userInput");
 let conversationHistory = [];
 
+function clearHistory() {
+    conversationHistory = [];
+    const chatMessages = document.getElementById("chatMessages");
+    chatMessages.innerHTML = `
+        <div class="welcome-screen" id="welcomeScreen">
+            <div class="welcome-icon">🏞️</div>
+            <div class="welcome-title">探索香港最美行山路線</div>
+            <div class="welcome-subtitle">告訴我你的需求，我會為你推薦最適合的路線</div>
+            <div class="suggestion-chips">
+                <div class="chip" onclick="askQuestion('推薦適合初學者的行山路線')">🌱 初學者路線</div>
+                <div class="chip" onclick="askQuestion('有挑戰性的高級路線')">⛰️ 挑戰路線</div>
+                <div class="chip" onclick="askQuestion('港島區的行山路線')">🏝️ 港島路線</div>
+                <div class="chip" onclick="askQuestion('風景優美的路線')">🌅 風景路線</div>
+                <div class="chip" onclick="askQuestion('Beginner-friendly hiking trails')">🌍 English Query</div>
+            </div>
+        </div>
+    `;
+}
+
 enterPress.addEventListener("keypress", function(event) {
     if (event.key === "Enter") {
         event.preventDefault();
@@ -66,6 +85,8 @@ async function sendMessage() {
     const input = document.getElementById("userInput").value.trim();
     const chatMessages = document.getElementById("chatMessages");
     const sendButton = document.getElementById("sendButton");
+    const userInput = document.getElementById("userInput");
+    const clearButton = document.getElementById("clearButton");
 
     if (!input) return;
 
@@ -81,8 +102,10 @@ async function sendMessage() {
     conversationHistory.push({ role: 'user', content: input });
     
     // 清空輸入框
-    document.getElementById("userInput").value = '';
+    userInput.value = '';
+    userInput.disabled = true;
     sendButton.disabled = true;
+    clearButton.disabled = true;
     
     // 顯示打字動畫
     showTypingIndicator();
@@ -128,6 +151,8 @@ async function sendMessage() {
             aiMessage.innerHTML = `<div class="message-bubble">${markdownText}</div>`;
             chatMessages.appendChild(aiMessage);
             sendButton.disabled = false;
+            userInput.disabled = false;
+            clearButton.disabled = false;
         } else {
             let trails = [];
             if (data.trails && Array.isArray(data.trails) && data.trails.length > 0) {
@@ -197,5 +222,7 @@ async function sendMessage() {
         scrollToBottom();
     } finally {
         sendButton.disabled = false;
+        userInput.disabled = false;
+        clearButton.disabled = false;
     }
 }
