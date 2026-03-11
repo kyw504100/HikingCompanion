@@ -1,8 +1,93 @@
 let enterPress = document.getElementById("userInput");
 let conversationHistory = [];
 
+// 從 localStorage 加載歷史記錄
+function loadHistory() {
+    try {
+        const saved = localStorage.getItem('hikingChatHistory');
+        if (saved) {
+            conversationHistory = JSON.parse(saved);
+            console.log('已加載歷史記錄:', conversationHistory.length, '條消息');
+            restoreConversation();
+        }
+    } catch (e) {
+        console.error('加載歷史記錄失敗:', e);
+    }
+}
+
+// 保存歷史記錄到 localStorage
+function saveHistory() {
+    try {
+        localStorage.setItem('hikingChatHistory', JSON.stringify(conversationHistory));
+        console.log('已保存歷史記錄');
+    } catch (e) {
+        console.error('保存歷史記錄失敗:', e);
+    }
+}
+
+// 恢復對話界面
+function restoreConversation() {
+    const chatMessages = document.getElementById("chatMessages");
+    const welcomeScreen = document.getElementById("welcomeScreen");
+    
+    if (conversationHistory.length === 0) return;
+    
+    conversationHistory.forEach(msg => {
+        if (msg.role === 'user') {
+            const userMessage = document.createElement('div');
+            userMessage.className = "message message-user";
+            userMessage.innerHTML = `<div class="message-bubble">${escapeHtml(msg.content)}</div>`;
+            chatMessages.appendChild(userMessage);
+        } else if (msg.role === 'assistant') {
+            // 檢查是否有結構化數據（路線卡片）
+            if (msg.trails && msg.trails.length > 0) {
+                // 顯示開場白
+                if (msg.introText) {
+                    const aiMessage = document.createElement('div');
+                    aiMessage.className = "message message-ai";
+                    aiMessage.innerHTML = `
+                        <div class="message-bubble">
+                            <p style="margin-bottom: 15px;">${msg.introText}</p>
+                            <p style="font-weight: 600; margin-bottom: 10px;">為你推薦以下行山路線：</p>
+                        </div>
+                    `;
+                    chatMessages.appendChild(aiMessage);
+                }
+                
+                // 重新創建路線卡片
+                const cardsContainer = document.createElement('div');
+                cardsContainer.className = 'trail-cards-container';
+                cardsContainer.style.marginLeft = '20px';
+                chatMessages.appendChild(cardsContainer);
+                createTrailCards(msg.trails, cardsContainer);
+                
+                // 顯示行山小貼士
+                if (msg.tips) {
+                    const tipsDiv = document.createElement('div');
+                    tipsDiv.innerHTML = `
+                        <div style="margin: 20px 0 20px 20px; padding: 20px; background: #f8f9fa; border-radius: 10px; border-left: 4px solid #d9534f;">
+                            <h4 style="color: #d9534f; margin-bottom: 15px;">🏞️ 行山小貼士</h4>
+                            ${marked.parse(msg.tips)}
+                        </div>
+                    `;
+                    chatMessages.appendChild(tipsDiv);
+                }
+            } else {
+                // 簡單文字回應
+                const aiMessage = document.createElement('div');
+                aiMessage.className = "message message-ai";
+                aiMessage.innerHTML = `<div class="message-bubble">${msg.content}</div>`;
+                chatMessages.appendChild(aiMessage);
+            }
+        }
+    });
+    
+    scrollToBottom();
+}
+
 function clearHistory() {
     conversationHistory = [];
+    localStorage.removeItem('hikingChatHistory');
     const chatMessages = document.getElementById("chatMessages");
     chatMessages.innerHTML = `
         <div class="welcome-screen" id="welcomeScreen">
@@ -18,7 +103,11 @@ function clearHistory() {
             </div>
         </div>
     `;
+    console.log('已清空歷史記錄');
 }
+
+// 頁面加載時恢復歷史
+window.addEventListener('DOMContentLoaded', loadHistory);
 
 enterPress.addEventListener("keypress", function(event) {
     if (event.key === "Enter") {
@@ -100,6 +189,7 @@ async function sendMessage() {
     chatMessages.appendChild(userMessage);
     
     conversationHistory.push({ role: 'user', content: input });
+    saveHistory();
     
     // 清空輸入框
     userInput.value = '';
@@ -137,8 +227,6 @@ async function sendMessage() {
         const markdownText = data.choices?.[0]?.message?.content || "No response received.";
         console.log("AI 原始生成文本:", markdownText);
         
-        conversationHistory.push({ role: 'assistant', content: markdownText });
-        
         let check_related = markdownText.includes("此聊天只適用於詢問行山相關的問題") || 
                             markdownText.includes("This chat is only for hiking-related questions") || 
                             markdownText.includes("only for hiking") || 
@@ -150,6 +238,8 @@ async function sendMessage() {
         if(check_related){
             aiMessage.innerHTML = `<div class="message-bubble">${markdownText}</div>`;
             chatMessages.appendChild(aiMessage);
+            conversationHistory.push({ role: 'assistant', content: markdownText });
+            saveHistory();
             sendButton.disabled = false;
             userInput.disabled = false;
             clearButton.disabled = false;
@@ -194,19 +284,34 @@ async function sendMessage() {
                 if (!tipsMatch) {
                     tipsMatch = markdownText.match(/\*\*行山小貼士\*\*([\s\S]*?)(?=\n\n|有問題|希望|需要|慢慢行|$)/);
                 }
+                
+                let tipsText = '';
                 if (tipsMatch) {
+                    tipsText = tipsMatch[1].trim();
                     const tipsDiv = document.createElement('div');
                     tipsDiv.innerHTML = `
                         <div style="margin: 20px 0 20px 20px; padding: 20px; background: #f8f9fa; border-radius: 10px; border-left: 4px solid #d9534f;">
                             <h4 style="color: #d9534f; margin-bottom: 15px;">🏞️ 行山小貼士</h4>
-                            ${marked.parse(tipsMatch[1].trim())}
+                            ${marked.parse(tipsText)}
                         </div>
                     `;
                     chatMessages.appendChild(tipsDiv);
                 }
+                
+                // 保存結構化數據
+                conversationHistory.push({ 
+                    role: 'assistant', 
+                    content: markdownText,
+                    trails: trails,
+                    introText: introText,
+                    tips: tipsText
+                });
+                saveHistory();
             } else {
                 aiMessage.innerHTML = `<div class="message-bubble">${marked.parse(markdownText)}</div>`;
                 chatMessages.appendChild(aiMessage);
+                conversationHistory.push({ role: 'assistant', content: markdownText });
+                saveHistory();
             }
         }
         
