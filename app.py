@@ -5,7 +5,6 @@ import os
 import re
 import json
 import pickle
-import random
 import numpy as np
 import pandas as pd
 import faiss
@@ -28,13 +27,14 @@ CORS(app)
 
 # ========== CONFIG ==========
 DB_CONFIG = {
-    'dbname': 'trails',  # ← 修正資料庫名稱
+    'dbname': 'hiking_trails',
     'user': 'postgres',
     'password': '1234',
     'host': 'localhost',
     'port': '5432'
 }
-TABLE_NAME = 'hiking_trails'           # ← 修正表名稱
+
+TABLE_NAME = 'hiking_trails'
 INDEX_PATH = 'faiss_db/index.faiss'
 METADATA_PATH = 'faiss_db/metadata.pkl'
 API_KEY = 'sk-53eb9b352ef94e70aefaf6cddc66efd8'
@@ -76,6 +76,7 @@ DISTRICT_KEYWORDS = {
 }
 
 def detect_language(text):
+    """Simple language detection"""
     if not text:
         return 'zh'
     clean = re.sub(r'[^\w]', '', text)
@@ -87,25 +88,210 @@ def detect_language(text):
         return 'en'
     return 'zh'
 
+# ========= Rule-based 地點提取（寧缺毋濫） =========
+def extract_location_phrases(user_msg):
+    """
+    輕量級地點片語提取（偏向「寧缺毋濫」）
+    例：我現在在香港恆生大學，推薦附近行山路線 -> 香港恆生大學
+    """
+    import re
+
+    text = (user_msg or "").strip()
+    candidates = []
+
+    # 1) 常見句型（不使用 look-behind）
+    # 我現在在香港恆生大學附近日...
+    m = re.search(r'我(?:而家|現在)?在([^\s，。！？,.]{2,20}?)(?:附近|一帶)?', text)
+    if m:
+        loc = m.group(1).strip()
+        if loc:
+            candidates.append(loc)
+
+    # 在荃灣附近行山...
+    for m in re.finditer(r'在([^\s，。！？,.]{2,20}?)(?:附近|一帶)', text):
+        loc = m.group(1).strip()
+        # 嘗試排除「推薦在X附近」「建議在X附近」這類
+        prefix_idx = m.start()
+        prefix = text[max(0, prefix_idx-2):prefix_idx]
+        if prefix in ['推薦', '建議']:
+            continue
+        if loc and loc not in candidates:
+            candidates.append(loc)
+
+    # 由大埔墟出發 / 從沙田站出發
+    for m in re.finditer(r'(?:由|從)([^\s，。！？,.]{2,15}?)(?:出發|開始|起步)', text):
+        loc = m.group(1).strip()
+        if loc and loc not in candidates:
+            candidates.append(loc)
+
+    # 去西貢行山
+    for m in re.finditer(r'去([^\s，。！？,.]{2,15}?)(?:行山|遠足|hiking)', text):
+        loc = m.group(1).strip()
+        if loc and loc not in candidates:
+            candidates.append(loc)
+
+    # 荃灣附近的行山路線
+    for m in re.finditer(r'([^\s，。！？,.]{2,15}?)(?:附近的?行山|附近的?路線|一帶的?路線)', text):
+        loc = m.group(1).strip()
+        if loc and loc not in candidates:
+            candidates.append(loc)
+
+    # 2) 地點後綴
+    suffixes = [
+        '大學', '學院', '學校', '中學', '小學',
+        '公園', '遊樂場', '球場', '泳池',
+        '地鐵站', '港鐵站', '巴士站', '總站', '車站', '站',
+        '商場', '廣場', '中心', '城', '大廈', '大樓',
+        '水庫', '海灘', '泳灘', '碼頭',
+        '山頂', '山腳',
+        '新村', '邨', '屋邨', '屋苑', '花園',
+        '道', '街', '路', '徑',
+    ]
+    for suf in suffixes:
+        pat = rf'[\u4e00-\u9fffA-Za-z0-9]{{1,15}}{re.escape(suf)}'
+        for m in re.finditer(pat, text):
+            loc = m.group(0).strip()
+            if loc and loc not in candidates:
+                candidates.append(loc)
+
+    # 3) 英文 near / in ... area / at ... station
+    en_patterns = [
+        r'(?i)near\s+([A-Za-z0-9\s]{3,40})',
+        r'(?i)around\s+([A-Za-z0-9\s]{3,40})',
+        r'(?i)in\s+([A-Za-z0-9\s]{3,40})\s+area',
+        r'(?i)at\s+([A-Za-z0-9\s]{3,40})\s+station',
+    ]
+    for p in en_patterns:
+        for m in re.finditer(p, text):
+            loc = m.group(1).strip()
+            if loc and loc not in candidates:
+                candidates.append(loc)
+
+    # 4) 清洗
+    stop_words = ['推薦', '附近行山路', '附近行山', '附近路線', '行山路線', '行山', '路線', '推薦附近']
+
+    clean_locations = []
+    for loc in candidates:
+        if len(loc) < 2:
+            continue
+        if loc in stop_words:
+            continue
+
+        # 去掉前綴
+        for sw in ['推薦', '想去', '想喺', '想在', '請問', '建議']:
+            if loc.startswith(sw) and len(loc) > len(sw) + 1:
+                loc = loc[len(sw):].strip()
+
+        if loc.startswith('在') and len(loc) > 2:
+            loc = loc[1:].strip()
+
+        # 去掉「我在」「我現在在」等
+        loc = loc.replace('我現在在', '').replace('我而家在', '').replace('我在', '').strip()
+
+        if loc and loc not in clean_locations:
+            clean_locations.append(loc)
+
+    result = '、'.join(clean_locations)
+    print(f"[LocationExtractor] input    : {user_msg}")
+    print(f"[LocationExtractor] raw      : {candidates}")
+    print(f"[LocationExtractor] extracted: {result if result else '（無）'}")
+    return result
+
+# ========= 用 DeepSeek AI 做地點實體抽取 =========
+def ai_extract_locations(user_msg):
+    """
+    用 DeepSeek 做地點實體抽取，輸出 list[str]。
+    若 API 或 JSON 有問題則回傳空 list。
+    """
+    try:
+        prompt = (
+            "你是一個專門抽取「地點名稱」的工具。\n"
+            "只考慮真實世界中的地點，例如：學校、車站、地鐵站、商場、公園、山、郊野公園、村落、城市、地區。\n"
+            "忽略動作詞（例如：推薦、行山、路線、附近）、形容詞和普通名詞。\n"
+            "使用 JSON 格式回覆，鍵為 locations，值為字串陣列。\n"
+            "例如：\n"
+            "輸入：我現在在香港恆生大學，推薦附近行山路線\n"
+            "輸出：{\"locations\": [\"香港恆生大學\"]}\n\n"
+            f"現在的輸入：{user_msg}\n"
+            "請只輸出 JSON，不要加任何解釋。"
+        )
+
+        resp = requests.post(
+            "https://api.deepseek.com/chat/completions",
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {API_KEY}",
+            },
+            json={
+                "model": "deepseek-chat",
+                "messages": [
+                    {
+                        "role": "system",
+                        "content": "你只負責從句子中抽取地點名稱，並用 JSON 回覆。"
+                    },
+                    {"role": "user", "content": prompt},
+                ],
+                "response_format": {"type": "json_object"},
+                "temperature": 0.0,
+                "max_tokens": 256,
+            },
+            timeout=20,
+        )
+
+        if resp.status_code != 200:
+            print(f"[AI Location] HTTP error: {resp.status_code} {resp.text}")
+            return []
+
+        data = resp.json()
+        content = data.get("choices", [{}])[0].get("message", {}).get("content", "")
+        try:
+            obj = json.loads(content)
+        except Exception as e:
+            print(f"[AI Location] JSON parse error: {e}, content={content}")
+            return []
+
+        locs = obj.get("locations")
+        if isinstance(locs, list):
+            cleaned = []
+            for x in locs:
+                if isinstance(x, str):
+                    x = x.strip()
+                    if x:
+                        cleaned.append(x)
+            print(f"[AI Location] extracted: {cleaned}")
+            return cleaned
+
+        return []
+
+    except Exception as e:
+        print(f"[AI Location] exception: {e}")
+        return []
+
 def expand_query_with_aliases(query_text):
+    """擴展查詢文字：加入地標別名"""
     expanded = query_text
     query_lower = query_text.lower()
+
     for landmark, aliases in LANDMARK_ALIASES.items():
         if any(alias.lower() in query_lower for alias in aliases):
             expanded += ' ' + ' '.join(aliases)
             print(f"偵測到地標 '{landmark}'，擴展查詢...")
             break
+
     return expanded
 
 def wkt_to_geojson(wkt_string):
     if not wkt_string or str(wkt_string).strip() == '':
         return None
+
     wkt_str = str(wkt_string).strip()
+
     try:
         if wkt_str.upper().startswith('LINESTRING'):
             wkt_clean = wkt_str.replace('LINESTRING(', '').replace('LINESTRING (', '').replace(')', '').strip()
             points = wkt_clean.split(',')
             coordinates = []
+
             for point in points:
                 coords = point.strip().split()
                 if len(coords) >= 2:
@@ -116,12 +302,17 @@ def wkt_to_geojson(wkt_string):
                             coordinates.append([lon, lat])
                     except ValueError:
                         continue
+
             if len(coordinates) >= 2:
-                return {"type": "LineString", "coordinates": coordinates}
+                return {
+                    "type": "LineString",
+                    "coordinates": coordinates
+                }
+
     except Exception as e:
         print(f"WKT 轉換錯誤: {e}, 原始字串前50字: {wkt_str[:50]}")
-    return None
 
+    return None
 
 class VectorDBClient:
     def __init__(self, index_path=INDEX_PATH, metadata_path=METADATA_PATH):
@@ -141,20 +332,18 @@ class VectorDBClient:
                     self.metadata = pd.DataFrame(self.metadata)
 
                 def get_col(name):
-                    # 同時支援大小寫欄位名（FAISS metadata 可能是大寫）
-                    col = name if name in self.metadata.columns else name.lower()
-                    return self.metadata[col].fillna('').astype(str) if col in self.metadata.columns else pd.Series([''] * len(self.metadata))
+                    return self.metadata[name].fillna('').astype(str) if name in self.metadata.columns else pd.Series([''] * len(self.metadata))
 
                 combined = (
-                    get_col('Trail_name_Ch') + ' ' +
-                    get_col('Trail_name_En') + ' ' +
-                    get_col('introduction_Ch') + ' ' +
-                    get_col('introduction_En') + ' ' +
-                    get_col('start_transport_Ch') + ' ' +
-                    get_col('start_transport_En') + ' ' +
-                    get_col('Region_Ch') + ' ' +
-                    get_col('Region_En') + ' ' +
-                    get_col('Difficult_Ch') + ' '
+                    get_col('trail_name_ch') + ' ' +
+                    get_col('trail_name_en') + ' ' +
+                    get_col('introduction_ch') + ' ' +
+                    get_col('introduction_eh') + ' ' +
+                    get_col('start_transport_ch') + ' ' +
+                    get_col('start_transport_en') + ' ' +
+                    get_col('region_ch') + ' ' +
+                    get_col('region_en') + ' ' +
+                    get_col('difficult_ch') + ' '
                 ).map(lambda s: re.sub(r'\s+', ' ', s.strip()).lower())
 
                 self.metadata['combined_text'] = combined
@@ -162,7 +351,8 @@ class VectorDBClient:
 
                 found = None
                 for c in self.metadata.columns:
-                    if any(k in c.lower() for k in URL_KEYWORD_PATTERNS):
+                    lc = c.lower()
+                    if any(k in lc for k in URL_KEYWORD_PATTERNS):
                         found = c
                         break
                 self.url_col = found
@@ -191,22 +381,16 @@ class VectorDBClient:
         except:
             return False
 
-    def _get_row_val(self, row, *keys):
-        """取欄位值，同時嘗試大寫和小寫"""
-        for key in keys:
-            val = row.get(key) or row.get(key.lower())
-            if val:
-                return str(val)
-        return ''
-
     def search(self, query_text, filters=None, top_k=100, final_k=3,
                keyword_boost=0.15, filter_boost=0.25, scenic_boost=0.4, randomize=False):
         if not self.loaded:
             return []
+
         if filters is None:
             filters = {}
 
         expanded_query = expand_query_with_aliases(query_text)
+
         q_emb = encoder.encode([expanded_query]).astype('float32')
         try:
             D, I = self.index.search(q_emb, top_k)
@@ -230,38 +414,46 @@ class VectorDBClient:
                 if self._row_has_url(row):
                     keep_mask.append(True)
                     continue
-                name_ch = self._get_row_val(row, 'Trail_name_Ch').lower()
-                name_en = self._get_row_val(row, 'Trail_name_En').lower()
-                region_ch = self._get_row_val(row, 'Region_Ch').lower()
-                region_en = self._get_row_val(row, 'Region_En').lower()
+                name_ch = str(row.get('trail_name_ch', '')).lower()
+                name_en = str(row.get('trail_name_en', '')).lower()
+                region_ch = str(row.get('region_ch', '')).lower()
+                region_en = str(row.get('region_en', '')).lower()
 
                 name_match = any(tok in name_ch or tok in name_en for tok in q_tokens) if q_tokens else False
                 region_match = any(tok in region_ch or tok in region_en for tok in q_tokens) if q_tokens else False
+
                 filter_region_match = False
                 if filters.get('region'):
                     r = filters['region'].lower()
                     if r in region_ch or r in region_en:
                         filter_region_match = True
 
-                keep_mask.append(name_match or region_match or filter_region_match)
-
+                if name_match or region_match or filter_region_match:
+                    keep_mask.append(True)
+                else:
+                    keep_mask.append(False)
             candidate_df = candidate_df[pd.Series(keep_mask)].reset_index(drop=True)
-            if candidate_df.shape[0] == 0:
-                return []
+
+        if candidate_df.shape[0] == 0:
+            return []
 
         if filters.get('district'):
             district_name = filters['district']
             district_keywords = DISTRICT_KEYWORDS.get(district_name, [district_name])
             print(f"執行地區強過濾：{district_name} (關鍵字: {district_keywords})")
+
             district_mask = []
             for _, row in candidate_df.iterrows():
-                transport = self._get_row_val(row, 'start_transport_Ch').lower()
-                name = self._get_row_val(row, 'Trail_name_Ch').lower()
-                intro = self._get_row_val(row, 'introduction_Ch').lower()
+                transport = str(row.get('start_transport_ch', '')).lower()
+                name = str(row.get('trail_name_ch', '')).lower()
+                intro = str(row.get('introduction_ch', '')).lower()
+
                 match = any(kw in transport or kw in name or kw in intro for kw in district_keywords)
                 district_mask.append(match)
+
             candidate_df = candidate_df[pd.Series(district_mask)].reset_index(drop=True)
             print(f"地區過濾後剩餘: {len(candidate_df)} 條路線")
+
             if candidate_df.shape[0] == 0:
                 print("警告：地區過濾後無結果")
                 return []
@@ -284,8 +476,8 @@ class VectorDBClient:
         scenic_flags = np.zeros(candidate_df.shape[0], dtype=float)
         if filters.get('scenic'):
             for i in range(len(candidate_df)):
-                intro_ch = self._get_row_val(candidate_df.iloc[i], 'introduction_Ch').lower()
-                intro_en = self._get_row_val(candidate_df.iloc[i], 'introduction_En').lower()
+                intro_ch = str(candidate_df.iloc[i].get('introduction_ch', '')).lower()
+                intro_en = str(candidate_df.iloc[i].get('introduction_eh', '')).lower()
                 hits = sum(1 for sk in SCENIC_KEYWORDS if sk in intro_ch or sk in intro_en)
                 if hits > 0:
                     scenic_flags[i] = scenic_boost * min(1.0, hits / 3)
@@ -293,16 +485,15 @@ class VectorDBClient:
         filter_boosts = np.zeros(candidate_df.shape[0], dtype=float)
         if filters.get('difficulty'):
             diffs = filters['difficulty'] if isinstance(filters['difficulty'], list) else [filters['difficulty']]
-            for i in range(len(candidate_df)):
-                v = self._get_row_val(candidate_df.iloc[i], 'Difficult_Ch')
+            for i, v in enumerate(candidate_df['difficult_ch'].fillna('').tolist()):
                 for d in diffs:
                     if d and d in v:
                         filter_boosts[i] += filter_boost
         if filters.get('region'):
             r = filters['region']
             for i in range(len(candidate_df)):
-                v_ch = self._get_row_val(candidate_df.iloc[i], 'Region_Ch').lower()
-                v_en = self._get_row_val(candidate_df.iloc[i], 'Region_En').lower()
+                v_ch = str(candidate_df.iloc[i].get('region_ch', '')).lower()
+                v_en = str(candidate_df.iloc[i].get('region_en', '')).lower()
                 if r and (r.lower() in v_ch or r.lower() in v_en):
                     filter_boosts[i] += filter_boost
 
@@ -310,7 +501,8 @@ class VectorDBClient:
 
         if randomize:
             print("啟用隨機推薦模式...")
-            combined_score += np.random.uniform(-0.15, 0.15, size=len(combined_score))
+            random_noise = np.random.uniform(-0.15, 0.15, size=len(combined_score))
+            combined_score = combined_score + random_noise
 
         candidate_df = candidate_df.assign(_score=combined_score)
         candidate_df = candidate_df.sort_values('_score', ascending=False).drop_duplicates(subset=['trail_id'])
@@ -323,9 +515,7 @@ class VectorDBClient:
 
         return final_results['trail_id'].astype(str).tolist()
 
-
 vector_db = VectorDBClient()
-
 
 def get_db_connection():
     try:
@@ -335,17 +525,16 @@ def get_db_connection():
         print(f"Postgres connect failed: {e}")
         return None
 
-
 def extract_query_info(user_msg):
     msg = (user_msg or "").lower()
     filters = {}
 
-    if any(w in msg for w in ['初學', '初學者', '新手', '簡單', '容易', '入門', 'beginner', 'easy', 'simple']):
+    if any(w in msg for w in ['初學','初學者','新手','簡單','容易','入門','beginner','easy','simple']):
         filters['difficulty'] = '易行'
-    elif any(w in msg for w in ['中級', '中等', '一般', 'moderate', 'intermediate']):
+    elif any(w in msg for w in ['中級','中等','一般','moderate','intermediate']):
         filters['difficulty'] = '普通'
-    elif any(w in msg for w in ['困難', '挑戰', '高難', '高難度', '艱難', 'hard', 'difficult', 'challenging']):
-        filters['difficulty'] = ['難行', '非常難行', '費力']
+    elif any(w in msg for w in ['困難','挑戰','高難','高難度','艱難','hard','difficult','challenging']):
+        filters['difficulty'] = ['難行','非常難行','費力']
 
     for district, keywords in DISTRICT_KEYWORDS.items():
         if any(kw in msg for kw in keywords):
@@ -354,20 +543,19 @@ def extract_query_info(user_msg):
             break
 
     if not filters.get('district'):
-        if any(w in msg for w in ['港島', '香港島', 'hong kong island']):
+        if any(w in msg for w in ['港島','香港島','hong kong island']):
             filters['region'] = '香港島'
-        elif any(w in msg for w in ['九龍', 'kowloon']):
+        elif any(w in msg for w in ['九龍','kowloon']):
             filters['region'] = '九龍'
-        elif any(w in msg for w in ['新界', 'new territories']):
+        elif any(w in msg for w in ['新界','new territories']):
             filters['region'] = '新界'
-        elif any(w in msg for w in ['大嶼山', '離島', 'lantau', 'outlying']):
+        elif any(w in msg for w in ['大嶼山','離島','lantau','outlying']):
             filters['region'] = '大嶼山'
 
-    if any(w in msg for w in ['風景', '景色', '美景', '海景', '山景', '觀景', '觀海', '日落', 'view', 'scenic', '靚景', '優美', '壯觀', 'beautiful']):
+    if any(w in msg for w in ['風景','景色','美景','海景','山景','觀景','觀海','日落','view','scenic','靚景','優美','壯觀','beautiful']):
         filters['scenic'] = True
 
     return user_msg, filters
-
 
 def sql_keyword_search(conn, user_msg, filters=None, limit=5):
     if filters is None:
@@ -379,11 +567,8 @@ def sql_keyword_search(conn, user_msg, filters=None, limit=5):
     if not tokens and not filters:
         return []
 
-    # ← 全部改為小寫欄位名
-    fields = [
-        'trail_name_ch', 'trail_name_en', 'introduction_ch', 'introduction_en',
-        'start_transport_ch', 'start_transport_en', 'region_ch', 'region_en', 'difficult_ch'
-    ]
+    fields = ['trail_name_ch', 'trail_name_en', 'introduction_ch', 'introduction_eh',
+              'start_transport_ch', 'start_transport_en', 'region_ch', 'region_en', 'difficult_ch']
     where_clauses = []
     params = []
 
@@ -422,7 +607,8 @@ def sql_keyword_search(conn, user_msg, filters=None, limit=5):
                 sql.Identifier('trail_name_ch'),
                 sql.Identifier('introduction_ch')))
             params.extend([f"%{dk}%", f"%{dk}%", f"%{dk}%"])
-        where_clauses.append(sql.SQL("(") + sql.SQL(" OR ").join(district_or) + sql.SQL(")"))
+        district_clause = sql.SQL("(") + sql.SQL(" OR ").join(district_or) + sql.SQL(")")
+        where_clauses.append(district_clause)
 
     if filters.get('scenic'):
         scenic_patterns = ['風景', '景色', '美景', '海景', '山景', '觀景', '靚景', '優美', '壯觀',
@@ -430,9 +616,10 @@ def sql_keyword_search(conn, user_msg, filters=None, limit=5):
         scenic_or = []
         for sp in scenic_patterns:
             scenic_or.append(sql.SQL("({} ILIKE %s OR {} ILIKE %s)").format(
-                sql.Identifier('introduction_ch'), sql.Identifier('introduction_en')))
+                sql.Identifier('introduction_ch'), sql.Identifier('introduction_eh')))
             params.extend([f"%{sp}%", f"%{sp}%"])
-        where_clauses.append(sql.SQL("(") + sql.SQL(" OR ").join(scenic_or) + sql.SQL(")"))
+        scenic_clause = sql.SQL("(") + sql.SQL(" OR ").join(scenic_or) + sql.SQL(")")
+        where_clauses.append(scenic_clause)
 
     where_sql = sql.SQL(" AND ").join(where_clauses) if where_clauses else sql.SQL("TRUE")
     query = sql.SQL("SELECT * FROM {} WHERE {} LIMIT %s").format(sql.Identifier(TABLE_NAME), where_sql)
@@ -448,7 +635,6 @@ def sql_keyword_search(conn, user_msg, filters=None, limit=5):
 
     return rows
 
-
 def format_trail_for_frontend(row, lang='zh'):
     try:
         length_m = row.get('length_m')
@@ -456,8 +642,8 @@ def format_trail_for_frontend(row, lang='zh'):
         duration = row.get('duration_hours')
         duration_str = f"{float(duration):.1f} hours" if (duration and str(duration).strip() != '') else "Unknown"
 
-        # === GeoJSON 處理 ===
         geojson = None
+
         if row.get('geojson') and isinstance(row['geojson'], dict):
             geojson = row['geojson']
             print(f"✓ 使用資料庫 GeoJSON: {row.get('trail_name_ch')} (座標數: {len(geojson.get('coordinates', []))})")
@@ -472,64 +658,70 @@ def format_trail_for_frontend(row, lang='zh'):
             if geojson:
                 print(f"✓ 從 WKT Text 轉換: {row.get('trail_name_ch')}")
         else:
-            wkt = row.get('geom_wkt_wgs84', '')
-            geojson = wkt_to_geojson(wkt)
+            wkt_raw = row.get('geom_wkt_wgs84', '')
+            geojson = wkt_to_geojson(wkt_raw)
             if geojson:
                 print(f"✓ 從原始 WKT 轉換: {row.get('trail_name_ch')}")
 
         wkt = row.get('geom_wkt_text') or row.get('geom_wkt_wgs84', '')
 
         if lang == 'en':
-            name          = row.get('trail_name_en') or row.get('trail_name_ch') or 'Unknown Trail'
-            difficulty    = row.get('difficult_en') or row.get('difficult_ch') or 'Unknown'
-            start_transport = row.get('start_transport_en') or row.get('start_transport_ch') or 'Unknown'
-            intro         = row.get('introduction_en') or row.get('introduction_ch') or ''
-            start_point   = str(start_transport).split(',')[0].split('(')[0].strip()
+            name = row.get('trail_name_en') or row.get('trail_name_ch', 'Unknown Trail')
+            difficulty = row.get('Difficult_En') or row.get('difficult_ch', 'Unknown')
+            start_transport = row.get('start_transport_en') or row.get('start_transport_ch', 'Unknown')
+            intro = row.get('introduction_eh') or row.get('introduction_ch', '')
 
+            start_point = str(start_transport).split(',')[0].split('(')[0].strip() if start_transport else "Unknown"
 
-            features_text = str(intro) if (intro and str(intro).strip() and str(intro).lower() != 'none') else "(No detailed description available)"
+            if intro and str(intro).strip() and str(intro).lower() != 'none':
+                features_text = str(intro)[:200] + "..."
+            else:
+                features_text = "(No detailed description available)"
 
             return {
-                "id":         row.get('trail_id'),
-                "name":       name,
+                "id": row.get('trail_id'),
+                "name": name,
                 "difficulty": difficulty,
                 "startPoint": start_point,
-                "route":      f"{start_point} → {name}",
-                "length":     f"{length_str} / ~{duration_str}",
-                "transport":  f"Outbound: {str(start_transport)}",   
-                "features":   features_text,
-                "geom_wkt":   wkt,
-                "geojson":    geojson
+                "route": f"{start_point} → {name}",
+                "length": f"{length_str} / ~{duration_str}",
+                "transport": f"Outbound: {str(start_transport)[:120]}...",
+                "features": features_text,
+                "geom_wkt": wkt,
+                "geojson": geojson
             }
+
         else:
-            name          = row.get('trail_name_ch') or '未知路線'
-            difficulty    = row.get('difficult_ch') or '未知'
-            start_transport = row.get('start_transport_ch') or '未知'
-            intro         = row.get('introduction_ch') or ''
-            start_point   = str(start_transport).split('，')[0].split('(')[0].strip()
-            length_num    = round(float(length_m) / 1000, 1) if length_m else 0
+            name = row.get('trail_name_ch', '未知路線')
+            difficulty = row.get('difficult_ch', '未知')
+            start_transport = row.get('start_transport_ch', '未知')
+            intro = row.get('introduction_ch', '')
 
-      
-            features_text = str(intro) if (intro and str(intro).strip() and str(intro).lower() != 'none') else "（資料庫暫無詳細介紹）"
+            start_point = str(start_transport).split('，')[0].split('(')[0].strip() if start_transport else "未知"
+
+            if intro and str(intro).strip() and str(intro).lower() != 'none':
+                features_text = str(intro)[:200] + "..."
+            else:
+                features_text = "（資料庫暫無詳細介紹）"
 
             return {
-                "id":         row.get('trail_id'),
-                "name":       name,
+                "id": row.get('trail_id'),
+                "name": name,
                 "difficulty": difficulty,
                 "startPoint": start_point,
-                "route":      f"{start_point} → {name}",
-                "length":     f"{length_num} 公里 / 約{duration_str}",
-                "transport":  f"去程：{str(start_transport)}",        
-                "features":   features_text,
-                "geom_wkt":   wkt,
-                "geojson":    geojson
+                "route": f"{start_point} → {name}",
+                "length": f"{round(float(length_m) / 1000, 1) if length_m else 0} 公里 / 約{duration_str if duration else '未知'}",
+                "transport": f"去程：{str(start_transport)[:120]}...",
+                "features": features_text,
+                "geom_wkt": wkt,
+                "geojson": geojson
             }
+
     except Exception as e:
         print(f"format error: {e}")
         return {}
 
-
-
+@app.route('/api/recommend', methods=['POST'])
 @app.route('/api/recommend', methods=['POST'])
 def recommend():
     try:
@@ -540,6 +732,21 @@ def recommend():
         lang = detect_language(user_msg)
         print(f"Detected language: {lang}")
 
+        # ==== 地點抽取：AI-only（regex 只做 debug） ====
+        # 1) 先看 rule-based 的結果，方便你在 console 裡比較
+        regex_location_str = extract_location_phrases(user_msg)
+        print(f"[DEBUG] Regex 片語: {regex_location_str if regex_location_str else '（無）'}")
+
+        # 2) 真正使用 DeepSeek 的抽取結果
+        ai_locations = ai_extract_locations(user_msg)
+        merged_locations = [
+            x.strip() for x in ai_locations
+            if isinstance(x, str) and x.strip()
+        ]
+        extracted_location = '、'.join(merged_locations)
+        print(f"提取到的地點片語 (AI-only): {extracted_location if extracted_location else '（無）'}")
+
+        # ==== 以下維持原本你的查詢邏輯 ====
         query_text, filters = extract_query_info(user_msg)
         print(f"Detected filters: {filters}")
 
@@ -561,6 +768,7 @@ def recommend():
             print(f"SQL fallback found: {len(fallback_rows)} rows")
             if fallback_rows:
                 if randomize_mode and len(fallback_rows) > 3:
+                    import random
                     fallback_rows = random.sample(fallback_rows, 3)
                 trail_ids = [str(r['trail_id']) for r in fallback_rows][:3]
                 trails_data = fallback_rows[:3]
@@ -570,9 +778,9 @@ def recommend():
                 with conn.cursor(cursor_factory=RealDictCursor) as cur:
                     query = sql.SQL(
                         """SELECT *,
-                           ST_AsText(geom_wkt_wgs84) as geom_wkt_text,
-                           ST_AsGeoJSON(geom_wkt_wgs84) as geojson_str
-                           FROM {} WHERE trail_id = ANY(%s)"""
+                        ST_AsText(geom_wkt_wgs84) as geom_wkt_text,
+                        ST_AsGeoJSON(geom_wkt_wgs84) as geojson_str
+                        FROM {} WHERE trail_id = ANY(%s)"""
                     ).format(sql.Identifier(TABLE_NAME))
                     cur.execute(query, (trail_ids,))
                     rows = cur.fetchall()
@@ -590,12 +798,12 @@ def recommend():
                             trails_data.append(rows_map[tid])
 
             except Exception as e:
-                print(f"SQL error (PostGIS 可能不支援): {e}")
+                print(f"SQL error (可能資料庫沒有 PostGIS 或欄位格式不符): {e}")
                 try:
-                    with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                    with conn.cursor(cursor_factory=RealDictCursor) as cur2:
                         query = sql.SQL("SELECT * FROM {} WHERE trail_id = ANY(%s)").format(sql.Identifier(TABLE_NAME))
-                        cur.execute(query, (trail_ids,))
-                        rows = cur.fetchall()
+                        cur2.execute(query, (trail_ids,))
+                        rows = cur2.fetchall()
                         rows_map = {str(row['trail_id']): row for row in rows}
                         for tid in trail_ids:
                             if tid in rows_map:
@@ -611,35 +819,65 @@ def recommend():
         formatted_trails = [format_trail_for_frontend(t, lang=lang) for t in trails_data]
 
         if not formatted_trails:
-            district_msg = f"（已搜尋「{filters.get('district')}」地區）" if filters.get('district') else ''
+            district_msg = ''
+            if filters.get('district'):
+                district_msg = f"（已搜尋「{filters.get('district')}」地區）"
+
             no_result_msg = {
                 'en': "Sorry, no relevant trails found. Please try more specific criteria.",
                 'zh': f"抱歉，找不到相關路線。{district_msg}請嘗試更具體的條件。"
             }
+
             return jsonify({
                 "choices": [{"message": {"content": no_result_msg.get(lang, no_result_msg['zh'])}}],
-                "trails": []
+                "trails": [],
+                "location_extracted": extracted_location
             })
 
+        # ===== 原本的 RAG prompt & DeepSeek 回覆 =====
         context_str = ""
         for i, t in enumerate(formatted_trails, 1):
             if lang == 'en':
-                context_str += f"Trail {i}: {t['name']}\n- Difficulty: {t['difficulty']}\n- Length: {t['length']}\n- Transport: {t['transport']}\n- Features: {t['features']}\n----------------\n"
+                context_str += (
+                    f"Trail {i}: {t['name']}\n"
+                    f"- Difficulty: {t['difficulty']}\n"
+                    f"- Length: {t['length']}\n"
+                    f"- Transport: {t['transport']}\n"
+                    f"- Features: {t['features']}\n"
+                    "----------------\n"
+                )
             else:
-                context_str += f"路線{i}: {t['name']}\n- 難度: {t['difficulty']}\n- 長度: {t['length']}\n- 交通: {t['transport']}\n- 特色: {t['features']}\n----------------\n"
+                context_str += (
+                    f"路線{i}: {t['name']}\n"
+                    f"- 難度: {t['difficulty']}\n"
+                    f"- 長度: {t['length']}\n"
+                    f"- 交通: {t['transport']}\n"
+                    f"- 特色: {t['features']}\n"
+                    "----------------\n"
+                )
 
         if lang == 'en':
-            rag_prompt = "You are a professional Hong Kong hiking trail recommender. Recommend trails based on【Real Data】below. Rules: Cite specific details. If features missing, infer from trail name/region. Use friendly English."
+            rag_prompt = (
+                "You are a professional Hong Kong hiking trail recommender. "
+                "Recommend trails based on【Real Data】below. Rules: Cite specific details. "
+                "If features missing, infer from trail name/region. Use friendly English."
+            )
             user_prompt = f"User question: {user_msg}\n\n【Real Data】:\n{context_str}"
         else:
-            rag_prompt = "你是專業的香港行山路線推薦員。請根據【真實數據】推薦路線。規則：必須引用具體資訊。如特色欄位空白，請根據路線名稱和地區推測。用親切繁體中文回答。"
+            rag_prompt = (
+                "你是專業的香港行山路線推薦員。請根據【真實數據】推薦路線。"
+                "規則：必須引用具體資訊。如特色欄位空白，請根據路線名稱和地區推測。用親切繁體中文回答。"
+            )
             user_prompt = f"用戶問題：{user_msg}\n\n【真實數據】:\n{context_str}"
 
         ai_content = ""
         try:
-            ai_response = requests.post(
+            ai_resp = requests.post(
                 'https://api.deepseek.com/chat/completions',
-                headers={'Content-Type': 'application/json', 'Authorization': f'Bearer {API_KEY}'},
+                headers={
+                    'Content-Type': 'application/json',
+                    'Authorization': f'Bearer {API_KEY}'
+                },
                 json={
                     'model': 'deepseek-chat',
                     'messages': [
@@ -650,13 +888,17 @@ def recommend():
                 },
                 timeout=60
             )
-            if ai_response.status_code == 200:
-                ai_content = ai_response.json().get('choices', [{}])[0].get('message', {}).get('content', '')
+            if ai_resp.status_code == 200:
+                ai_content = ai_resp.json().get('choices', [{}])[0].get('message', {}).get('content', '')
         except Exception as e:
-            print(f"DeepSeek API error: {e}")
+            print(f"DeepSeek (RAG) error: {e}")
             ai_content = "AI service temporarily unavailable." if lang == 'en' else "AI 服務暫時不可用。"
 
-        return jsonify({"choices": [{"message": {"content": ai_content}}], "trails": formatted_trails})
+        return jsonify({
+            "choices": [{"message": {"content": ai_content}}],
+            "trails": formatted_trails,
+            "location_extracted": extracted_location
+        })
 
     except Exception as e:
         print(f"recommend error: {e}")
@@ -676,17 +918,19 @@ def get_route_details(routeId):
             try:
                 query = sql.SQL(
                     """SELECT *,
-                       ST_AsText(geom_wkt_wgs84) as geom_wkt_text,
-                       ST_AsGeoJSON(geom_wkt_wgs84) as geojson_str
-                       FROM {} WHERE trail_id = %s"""
+                    ST_AsText(geom_wkt_wgs84) as geom_wkt_text,
+                    ST_AsGeoJSON(geom_wkt_wgs84) as geojson_str
+                    FROM {} WHERE trail_id = %s"""
                 ).format(sql.Identifier(TABLE_NAME))
                 cur.execute(query, (routeId,))
                 row = cur.fetchone()
+
                 if row and row.get('geojson_str'):
                     try:
                         row['geojson'] = json.loads(row['geojson_str'])
                     except:
                         pass
+
             except:
                 query = sql.SQL("SELECT * FROM {} WHERE trail_id = %s").format(sql.Identifier(TABLE_NAME))
                 cur.execute(query, (routeId,))
@@ -701,7 +945,6 @@ def get_route_details(routeId):
         return jsonify({"error": str(e)}), 500
     finally:
         conn.close()
-
 
 if __name__ == '__main__':
     print("AI Hybrid Search API Server running on port 5000")
