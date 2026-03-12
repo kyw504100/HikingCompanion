@@ -68,8 +68,18 @@ function createTrailCards(trails, container) {
         const transport = trail.transport || '未知';
         const features = trail.features || trail.introduction_Ch || '未知';
         
+        // 檢查是否已收藏
+        const isFavorited = isTrailFavorited(name);
+        const heartIcon = isFavorited ? '❤️' : '♡';
+        const heartClass = isFavorited ? 'favorited' : '';
+        
         card.innerHTML = `
-            <div class="card-title">${name}</div>
+            <div class="card-header">
+                <div class="card-title">${name}</div>
+                <button class="favorite-btn ${heartClass}" onclick="toggleFavorite(event, this)" data-trail='${JSON.stringify(trail).replace(/'/g, "&apos;")}'>
+                    ${heartIcon}
+                </button>
+            </div>
             <div class="card-basic-info">
                 <span><strong>難度:</strong> ${difficulty}</span>
                 <span><strong>起點:</strong> ${startPoint}</span>
@@ -85,7 +95,7 @@ function createTrailCards(trails, container) {
         `;
         
         card.addEventListener('click', (event) => {
-            if (!event.target.closest('.card-map')) {
+            if (!event.target.closest('.card-map') && !event.target.closest('.favorite-btn')) {
                 toggleCard(card, startPoint, trail.geom_wkt || '');
             }
         });
@@ -255,4 +265,51 @@ function getLocationCoordinates(locationName) {
     }
     
     return [22.3193, 114.1694];
+}
+
+// 收藏功能
+function toggleFavorite(event, button) {
+    event.stopPropagation();
+    
+    const trailData = JSON.parse(button.getAttribute('data-trail'));
+    const trailName = trailData.name || trailData.Trail_name_Ch;
+    
+    if (button.classList.contains('favorited')) {
+        // 取消收藏
+        const result = removeTrailFromFavorites(trailName);
+        if (result.success) {
+            button.classList.remove('favorited');
+            button.textContent = '♡';
+            showToast('已取消收藏');
+        }
+    } else {
+        // 添加收藏
+        const result = saveTrailToFavorites(trailData);
+        if (result.success) {
+            button.classList.add('favorited');
+            button.textContent = '❤️';
+            showToast('收藏成功！');
+        } else {
+            showToast(result.message);
+        }
+    }
+}
+
+// 顯示提示消息
+function showToast(message) {
+    const toast = document.createElement('div');
+    toast.className = 'toast-message';
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    
+    setTimeout(() => {
+        toast.classList.add('show');
+    }, 10);
+    
+    setTimeout(() => {
+        toast.classList.remove('show');
+        setTimeout(() => {
+            toast.remove();
+        }, 300);
+    }, 2000);
 }

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的收藏 - Hong Kong Hiking Companion</title>
+    <link href="/styles/tailwind.css" rel="stylesheet">
+    <link rel="stylesheet" href="../styles/layout.css">
+    <link rel="icon" type="image/svg+xml" href="/favicons/favicon.svg" />
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; 
+            background: #f7f9fc;
+            min-height: 100vh;
+        }
+        .page-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px 20px;
+            text-align: center;
+        }
+        .page-title {
+            font-size: 32px;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+        .page-subtitle {
+            font-size: 16px;
+            opacity: 0.9;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+        .back-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 20px;
+            background: white;
+            color: #667eea;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: 500;
+            transition: all 0.3s;
+            margin-bottom: 30px;
+        }
+        .back-btn:hover {
+            transform: translateX(-5px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+        .empty-state {
+            text-align: center;
+            padding: 80px 20px;
+        }
+        .empty-icon {
+            font-size: 80px;
+            margin-bottom: 20px;
+        }
+        .empty-title {
+            font-size: 24px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        .empty-message {
+            font-size: 16px;
+            color: #666;
+            margin-bottom: 30px;
+        }
+        .empty-btn {
+            display: inline-block;
+            padding: 12px 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+        .empty-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
+        }
+        .favorites-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+        }
+        .favorites-grid .trail-card.expanded {
+            grid-column: 1 / -1;
+            max-width: 100%;
+        }
+    </style>
+</head>
+<body>
+    <div class="page-header">
+        <div class="page-title">❤️ 我的收藏</div>
+        <div class="page-subtitle">你收藏的行山路線</div>
+    </div>
+    
+    <div class="container">
+        <a href="../index.html" class="back-btn">
+            <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/>
+            </svg>
+            返回主頁
+        </a>
+        
+        <div id="favoritesContainer"></div>
+    </div>
+    
+    <script src="../src/auth.js"></script>
+    <script src="../src/card.js"></script>
+    <script>
+        function loadFavorites() {
+            if (!isLoggedIn()) {
+                window.location.href = '../index.html';
+                return;
+            }
+            
+            const favorites = getUserFavorites();
+            const container = document.getElementById('favoritesContainer');
+            
+            if (favorites.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">💔</div>
+                        <div class="empty-title">還沒有收藏任何路線</div>
+                        <div class="empty-message">開始探索並收藏你喜歡的行山路線吧！</div>
+                        <a href="../chat/chatroom.html" class="empty-btn">開始探索</a>
+                    </div>
+                `;
+            } else {
+                container.innerHTML = '<div class="favorites-grid" id="favoritesGrid"></div>';
+                const grid = document.getElementById('favoritesGrid');
+                createTrailCards(favorites, grid);
+            }
+        }
+        
+        window.addEventListener('DOMContentLoaded', loadFavorites);
+    </script>
+</body>
+</html>

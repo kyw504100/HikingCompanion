@@ -109,3 +109,54 @@ function requireLogin(redirectTo = '../index.html') {
     }
     return true;
 }
+
+// 收藏路線
+function saveTrailToFavorites(trail) {
+    const user = getCurrentUser();
+    if (!user) return { success: false, message: '請先登入' };
+    
+    const key = `hikingFavorites_${user.username}`;
+    let favorites = JSON.parse(localStorage.getItem(key) || '[]');
+    
+    // 檢查是否已收藏（根據路線名稱）
+    const exists = favorites.some(fav => fav.name === trail.name);
+    if (exists) {
+        return { success: false, message: '已經收藏過此路線' };
+    }
+    
+    // 添加時間戳
+    trail.savedAt = new Date().toISOString();
+    favorites.unshift(trail); // 添加到開頭
+    
+    localStorage.setItem(key, JSON.stringify(favorites));
+    return { success: true, message: '收藏成功！' };
+}
+
+// 取消收藏路線
+function removeTrailFromFavorites(trailName) {
+    const user = getCurrentUser();
+    if (!user) return { success: false, message: '請先登入' };
+    
+    const key = `hikingFavorites_${user.username}`;
+    let favorites = JSON.parse(localStorage.getItem(key) || '[]');
+    
+    favorites = favorites.filter(fav => fav.name !== trailName);
+    
+    localStorage.setItem(key, JSON.stringify(favorites));
+    return { success: true, message: '已取消收藏' };
+}
+
+// 獲取用戶的收藏列表
+function getUserFavorites() {
+    const user = getCurrentUser();
+    if (!user) return [];
+    
+    const key = `hikingFavorites_${user.username}`;
+    return JSON.parse(localStorage.getItem(key) || '[]');
+}
+
+// 檢查路線是否已收藏
+function isTrailFavorited(trailName) {
+    const favorites = getUserFavorites();
+    return favorites.some(fav => fav.name === trailName);
+}
