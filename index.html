@@ -37,18 +37,285 @@
         .stat-number { font-size: 3em; font-weight: 700; color: #667eea; }
         .stat-label { color: #666; margin-top: 10px; font-size: 1.1em; }
         header { background: #dba100; box-shadow: 0 2px 10px rgba(0,0,0,0.05); position: sticky; top: 0; z-index: 100; }
+        .user-menu-dropdown {
+            position: absolute;
+            right: 0;
+            top: 100%;
+            margin-top: 10px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            min-width: 220px;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(-10px);
+            transition: all 0.3s ease;
+        }
+        .user-menu-dropdown.show {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+        }
+        .user-menu-dropdown::before {
+            content: '';
+            position: absolute;
+            top: -6px;
+            right: 20px;
+            width: 12px;
+            height: 12px;
+            background: white;
+            transform: rotate(45deg);
+        }
+        .user-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 600;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: 2px solid transparent;
+        }
+        .user-avatar:hover {
+            transform: scale(1.05);
+            border-color: #667eea;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+        .user-avatar.guest {
+            background: #e0e0e0;
+            color: #666;
+        }
+        .menu-header {
+            padding: 16px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .menu-user-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .menu-avatar {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 700;
+            font-size: 20px;
+        }
+        .menu-user-details h3 {
+            font-size: 16px;
+            font-weight: 600;
+            color: #333;
+            margin: 0;
+        }
+        .menu-user-details p {
+            font-size: 13px;
+            color: #999;
+            margin: 2px 0 0 0;
+        }
+        .menu-items {
+            padding: 8px 0;
+        }
+        .menu-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            color: #333;
+            text-decoration: none;
+            transition: all 0.2s;
+            cursor: pointer;
+            border: none;
+            background: none;
+            width: 100%;
+            text-align: left;
+            font-size: 14px;
+        }
+        .menu-item:hover {
+            background: #f7f9fc;
+        }
+        .menu-item.logout {
+            color: #e74c3c;
+            border-top: 1px solid #f0f0f0;
+        }
+        .menu-item.logout:hover {
+            background: #fff5f5;
+        }
+        .menu-item svg {
+            width: 20px;
+            height: 20px;
+        }
+        .auth-buttons {
+            padding: 16px;
+        }
+        .auth-btn {
+            display: block;
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 8px;
+            border-radius: 8px;
+            text-align: center;
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        .auth-btn.primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .auth-btn.primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        .auth-btn.secondary {
+            background: #f7f9fc;
+            color: #667eea;
+            border: 1px solid #e0e0e0;
+        }
+        .auth-btn.secondary:hover {
+            background: #e8ecf7;
+        }
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.6);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            animation: fadeIn 0.3s;
+        }
+        .modal-overlay.show {
+            display: flex;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        .modal-content {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 450px;
+            width: 90%;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            animation: slideUp 0.3s;
+            text-align: center;
+        }
+        @keyframes slideUp {
+            from { transform: translateY(30px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .modal-icon {
+            width: 80px;
+            height: 80px;
+            margin: 0 auto 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+        }
+        .modal-title {
+            font-size: 24px;
+            font-weight: 700;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        .modal-message {
+            font-size: 16px;
+            color: #666;
+            margin-bottom: 30px;
+            line-height: 1.6;
+        }
+        .modal-buttons {
+            display: flex;
+            gap: 12px;
+        }
+        .modal-btn {
+            flex: 1;
+            padding: 14px;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .modal-btn.primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+        }
+        .modal-btn.primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
+        }
+        .modal-btn.secondary {
+            background: #f7f9fc;
+            color: #667eea;
+            border: 2px solid #e0e0e0;
+        }
+        .modal-btn.secondary:hover {
+            background: #e8ecf7;
+            border-color: #667eea;
+        }
     </style>
     </head>
     <body>
+      <!-- 登入提示彈窗 -->
+      <div id="loginModal" class="modal-overlay" onclick="closeLoginModal(event)">
+        <div class="modal-content" onclick="event.stopPropagation()">
+          <div class="modal-icon">
+            <svg width="40" height="40" fill="white" viewBox="0 0 24 24">
+              <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/>
+            </svg>
+          </div>
+          <h2 class="modal-title">需要登入</h2>
+          <p class="modal-message">請先登入或註冊帳號，才能使用智能行山助手功能</p>
+          <div class="modal-buttons">
+            <a href="/auth/login.html" class="modal-btn primary">
+              🔑 登入
+            </a>
+            <a href="/auth/signup.html" class="modal-btn secondary">
+              ✨ 註冊
+            </a>
+          </div>
+        </div>
+      </div>
+      
       <header class="bg-white">
         <div class="flex h-20 items-center justify-between px-8">
           <a class="flex items-center gap-3 text-teal-600" href="#">
             <img class="h-10" title="Logo" src="/favicons/favicon.svg">
             <span style="font-size: 1.2em; font-weight: 600; color: #667eea;">HK Hiking</span>
           </a>
-          <a class="block rounded-full bg-gradient-to-r from-purple-600 to-indigo-600 px-8 py-3 text-sm font-medium text-white transition hover:scale-105 shadow-lg" href="/chat/chatroom.html">
-            🚀 立即使用
-          </a>
+          <div class="flex items-center gap-4">
+            <a class="block rounded-full bg-gradient-to-r from-purple-600 to-indigo-600 px-8 py-3 text-sm font-medium text-white transition hover:scale-105 shadow-lg" href="#" onclick="checkLoginAndRedirect(event)">
+              🚀 立即使用
+            </a>
+            <div class="relative" style="position: relative;">
+              <div id="userAvatar" class="user-avatar" onclick="toggleUserMenuClick(event)"></div>
+              <div id="userMenuDropdown" class="user-menu-dropdown">
+                <div id="userMenuContent"></div>
+              </div>
+            </div>
+          </div>
         </div>
       </header>
       
@@ -74,7 +341,7 @@
         <div class="hero-content">
           <div class="hero-title">🏔️ 香港行山智能伴侶</div>
           <div class="hero-subtitle">用AI幫你發現最適合的行山路線，探索香港之美</div>
-          <a href="/chat/chatroom.html" class="cta-button">開始探索 →</a>
+          <a href="#" onclick="checkLoginAndRedirect(event)" class="cta-button">開始探索 →</a>
         </div>
       </section>
       
@@ -141,5 +408,134 @@
         </div>
       </footer>
       <script src="./node_modules/flowbite/dist/flowbite.min.js"></script>
+      <script src="./src/auth.js"></script>
+      <script>
+        let isMenuPinned = false;
+
+        function checkLoginAndRedirect(event) {
+          event.preventDefault();
+          if (isLoggedIn()) {
+            window.location.href = '/chat/chatroom.html';
+          } else {
+            showLoginModal();
+          }
+        }
+
+        function showLoginModal() {
+          document.getElementById('loginModal').classList.add('show');
+        }
+
+        function closeLoginModal(event) {
+          if (event.target.id === 'loginModal') {
+            document.getElementById('loginModal').classList.remove('show');
+          }
+        }
+
+        function toggleUserMenuClick(event) {
+          event.stopPropagation();
+          const dropdown = document.getElementById('userMenuDropdown');
+          isMenuPinned = !isMenuPinned;
+          
+          if (isMenuPinned) {
+            dropdown.classList.add('show');
+          } else {
+            dropdown.classList.remove('show');
+          }
+        }
+
+        function updateUserMenu() {
+          const avatar = document.getElementById('userAvatar');
+          const dropdown = document.getElementById('userMenuDropdown');
+          const content = document.getElementById('userMenuContent');
+          const user = getCurrentUser();
+          
+          if (user) {
+            avatar.className = 'user-avatar';
+            avatar.textContent = user.username.charAt(0).toUpperCase();
+            avatar.title = user.username;
+            
+            content.innerHTML = `
+              <div class="menu-header">
+                <div class="menu-user-info">
+                  <div class="menu-avatar">${user.username.charAt(0).toUpperCase()}</div>
+                  <div class="menu-user-details">
+                    <h3>${user.username}</h3>
+                    <p>已登入</p>
+                  </div>
+                </div>
+              </div>
+              <div class="menu-items">
+                <button class="menu-item logout" onclick="handleLogout()">
+                  <svg fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>
+                  </svg>
+                  登出
+                </button>
+              </div>
+            `;
+          } else {
+            avatar.className = 'user-avatar guest';
+            avatar.innerHTML = `
+              <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+              </svg>
+            `;
+            avatar.title = '點擊登入或註冊';
+            
+            content.innerHTML = `
+              <div class="auth-buttons">
+                <a href="/auth/login.html" class="auth-btn primary">
+                  <svg style="display: inline-block; width: 16px; height: 16px; margin-right: 6px; vertical-align: middle;" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M11 7L9.6 8.4l2.6 2.6H2v2h10.2l-2.6 2.6L11 17l5-5-5-5zm9 12h-8v2h8c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-8v2h8v14z"/>
+                  </svg>
+                  登入
+                </a>
+                <a href="/auth/signup.html" class="auth-btn secondary">
+                  <svg style="display: inline-block; width: 16px; height: 16px; margin-right: 6px; vertical-align: middle;" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+                  </svg>
+                  註冊
+                </a>
+              </div>
+            `;
+          }
+          
+          // 設置 hover 事件
+          avatar.addEventListener('mouseenter', function() {
+            if (!isMenuPinned) {
+              dropdown.classList.add('show');
+            }
+          });
+          
+          const container = avatar.parentElement;
+          container.addEventListener('mouseleave', function() {
+            if (!isMenuPinned) {
+              dropdown.classList.remove('show');
+            }
+          });
+        }
+
+        function handleLogout() {
+          if (confirm('確定要登出嗎？')) {
+            logout();
+            isMenuPinned = false;
+            const dropdown = document.getElementById('userMenuDropdown');
+            dropdown.classList.remove('show');
+            updateUserMenu();
+          }
+        }
+
+        // 點擊外部關閉菜單
+        document.addEventListener('click', function(event) {
+          const dropdown = document.getElementById('userMenuDropdown');
+          const avatar = document.getElementById('userAvatar');
+          if (dropdown && avatar && !dropdown.contains(event.target) && !avatar.contains(event.target)) {
+            isMenuPinned = false;
+            dropdown.classList.remove('show');
+          }
+        });
+
+        window.addEventListener('DOMContentLoaded', updateUserMenu);
+      </script>
     </body>
   </html>
