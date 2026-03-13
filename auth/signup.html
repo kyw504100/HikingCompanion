@@ -71,6 +71,41 @@
             color: #999;
             font-size: 12px;
         }
+        .input-wrapper {
+            position: relative;
+        }
+        .validation-icon {
+            position: absolute;
+            right: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 18px;
+            display: none;
+        }
+        .validation-icon.valid { color: #22c55e; display: block; }
+        .validation-icon.invalid { color: #ef4444; display: block; }
+        .form-group input.valid { border-color: #22c55e; }
+        .form-group input.invalid { border-color: #ef4444; }
+        .validation-message {
+            margin-top: 5px;
+            font-size: 12px;
+            display: none;
+        }
+        .validation-message.show { display: block; }
+        .validation-message.valid { color: #22c55e; }
+        .validation-message.invalid { color: #ef4444; }
+        .requirement-list {
+            margin-top: 8px;
+            padding-left: 5px;
+        }
+        .requirement-item {
+            font-size: 12px;
+            color: #999;
+            margin: 3px 0;
+            transition: color 0.3s;
+        }
+        .requirement-item.met { color: #22c55e; }
+        .requirement-item.unmet { color: #ef4444; }
         .btn-primary {
             width: 100%;
             padding: 14px;
@@ -149,19 +184,37 @@
         <form id="signupForm" onsubmit="handleSignUp(event)">
             <div class="form-group">
                 <label for="username">用戶名</label>
-                <input type="text" id="username" name="username" required placeholder="請輸入用戶名" minlength="3">
-                <small>至少 3 個字符</small>
+                <div class="input-wrapper">
+                    <input type="text" id="username" name="username" required placeholder="請輸入用戶名">
+                    <span class="validation-icon" id="usernameIcon"></span>
+                </div>
+                <div class="requirement-list">
+                    <div class="requirement-item" id="usernameLength">✓ 至少 3 個字符</div>
+                    <div class="requirement-item" id="usernameFormat">✓ 只能包含字母、數字和下劃線</div>
+                </div>
             </div>
 
             <div class="form-group">
                 <label for="password">密碼</label>
-                <input type="password" id="password" name="password" required placeholder="請輸入密碼" minlength="6">
-                <small>至少 6 個字符</small>
+                <div class="input-wrapper">
+                    <input type="password" id="password" name="password" required placeholder="請輸入密碼">
+                    <span class="validation-icon" id="passwordIcon"></span>
+                </div>
+                <div class="requirement-list">
+                    <div class="requirement-item" id="passwordLength">✓ 至少 6 個字符</div>
+                    <div class="requirement-item" id="passwordUppercase">✓ 包含大寫字母</div>
+                    <div class="requirement-item" id="passwordLowercase">✓ 包含小寫字母</div>
+                    <div class="requirement-item" id="passwordNumber">✓ 包含數字</div>
+                </div>
             </div>
 
             <div class="form-group">
                 <label for="confirmPassword">確認密碼</label>
-                <input type="password" id="confirmPassword" name="confirmPassword" required placeholder="請再次輸入密碼">
+                <div class="input-wrapper">
+                    <input type="password" id="confirmPassword" name="confirmPassword" required placeholder="請再次輸入密碼">
+                    <span class="validation-icon" id="confirmPasswordIcon"></span>
+                </div>
+                <div class="validation-message" id="confirmPasswordMessage"></div>
             </div>
 
             <button type="submit" class="btn-primary">✨ 註冊</button>
@@ -180,20 +233,123 @@
 
     <script src="../src/auth.js"></script>
     <script>
+        // 實時驗證
+        const usernameInput = document.getElementById('username');
+        const passwordInput = document.getElementById('password');
+        const confirmPasswordInput = document.getElementById('confirmPassword');
+        
+        // 驗證用戶名
+        function validateUsername() {
+            const username = usernameInput.value;
+            const icon = document.getElementById('usernameIcon');
+            const lengthReq = document.getElementById('usernameLength');
+            const formatReq = document.getElementById('usernameFormat');
+            
+            const isLengthValid = username.length >= 3;
+            const isFormatValid = /^[a-zA-Z0-9_]+$/.test(username) || username === '';
+            
+            lengthReq.className = 'requirement-item ' + (isLengthValid ? 'met' : 'unmet');
+            formatReq.className = 'requirement-item ' + (isFormatValid ? 'met' : 'unmet');
+            
+            if (username === '') {
+                icon.className = 'validation-icon';
+                usernameInput.className = '';
+                return false;
+            }
+            
+            const isValid = isLengthValid && isFormatValid;
+            icon.textContent = isValid ? '✓' : '✗';
+            icon.className = 'validation-icon ' + (isValid ? 'valid' : 'invalid');
+            usernameInput.className = isValid ? 'valid' : 'invalid';
+            return isValid;
+        }
+        
+        // 驗證密碼
+        function validatePassword() {
+            const password = passwordInput.value;
+            const icon = document.getElementById('passwordIcon');
+            const lengthReq = document.getElementById('passwordLength');
+            const uppercaseReq = document.getElementById('passwordUppercase');
+            const lowercaseReq = document.getElementById('passwordLowercase');
+            const numberReq = document.getElementById('passwordNumber');
+            
+            const hasLength = password.length >= 6;
+            const hasUppercase = /[A-Z]/.test(password);
+            const hasLowercase = /[a-z]/.test(password);
+            const hasNumber = /[0-9]/.test(password);
+            
+            lengthReq.className = 'requirement-item ' + (hasLength ? 'met' : 'unmet');
+            uppercaseReq.className = 'requirement-item ' + (hasUppercase ? 'met' : 'unmet');
+            lowercaseReq.className = 'requirement-item ' + (hasLowercase ? 'met' : 'unmet');
+            numberReq.className = 'requirement-item ' + (hasNumber ? 'met' : 'unmet');
+            
+            if (password === '') {
+                icon.className = 'validation-icon';
+                passwordInput.className = '';
+                return false;
+            }
+            
+            const isValid = hasLength && hasUppercase && hasLowercase && hasNumber;
+            icon.textContent = isValid ? '✓' : '✗';
+            icon.className = 'validation-icon ' + (isValid ? 'valid' : 'invalid');
+            passwordInput.className = isValid ? 'valid' : 'invalid';
+            
+            // 同時驗證確認密碼
+            if (confirmPasswordInput.value !== '') {
+                validateConfirmPassword();
+            }
+            
+            return isValid;
+        }
+        
+        // 驗證確認密碼
+        function validateConfirmPassword() {
+            const password = passwordInput.value;
+            const confirmPassword = confirmPasswordInput.value;
+            const icon = document.getElementById('confirmPasswordIcon');
+            const message = document.getElementById('confirmPasswordMessage');
+            
+            if (confirmPassword === '') {
+                icon.className = 'validation-icon';
+                confirmPasswordInput.className = '';
+                message.className = 'validation-message';
+                return false;
+            }
+            
+            const isValid = password === confirmPassword;
+            icon.textContent = isValid ? '✓' : '✗';
+            icon.className = 'validation-icon ' + (isValid ? 'valid' : 'invalid');
+            confirmPasswordInput.className = isValid ? 'valid' : 'invalid';
+            message.textContent = isValid ? '密碼一致' : '密碼不一致';
+            message.className = 'validation-message show ' + (isValid ? 'valid' : 'invalid');
+            
+            return isValid;
+        }
+        
+        // 添加事件監聽器
+        usernameInput.addEventListener('input', validateUsername);
+        passwordInput.addEventListener('input', validatePassword);
+        confirmPasswordInput.addEventListener('input', validateConfirmPassword);
+        
         function handleSignUp(event) {
             event.preventDefault();
             
-            const username = document.getElementById('username').value;
-            const password = document.getElementById('password').value;
-            const confirmPassword = document.getElementById('confirmPassword').value;
+            const username = usernameInput.value;
+            const password = passwordInput.value;
+            const confirmPassword = confirmPasswordInput.value;
             const errorMsg = document.getElementById('errorMessage');
             const successMsg = document.getElementById('successMessage');
             
             errorMsg.style.display = 'none';
             successMsg.style.display = 'none';
             
-            if (password !== confirmPassword) {
-                errorMsg.textContent = '兩次輸入的密碼不一致';
+            // 驗證所有欄位
+            const isUsernameValid = validateUsername();
+            const isPasswordValid = validatePassword();
+            const isConfirmPasswordValid = validateConfirmPassword();
+            
+            if (!isUsernameValid || !isPasswordValid || !isConfirmPasswordValid) {
+                errorMsg.textContent = '請確保所有欄位都符合要求';
                 errorMsg.style.display = 'block';
                 return;
             }
