@@ -1,24 +1,21 @@
 let enterPress = document.getElementById("userInput");
 let conversationHistory = [];
 
-// 從 localStorage 加載歷史記錄
+// 從用戶專屬的 localStorage 加載歷史記錄
 function loadHistory() {
     try {
-        const saved = localStorage.getItem('hikingChatHistory');
-        if (saved) {
-            conversationHistory = JSON.parse(saved);
-            console.log('已加載歷史記錄:', conversationHistory.length, '條消息');
-            restoreConversation();
-        }
+        conversationHistory = getUserChatHistory();
+        console.log('已加載歷史記錄:', conversationHistory.length, '條消息');
+        restoreConversation();
     } catch (e) {
         console.error('加載歷史記錄失敗:', e);
     }
 }
 
-// 保存歷史記錄到 localStorage
+// 保存歷史記錄到用戶專屬的 localStorage
 function saveHistory() {
     try {
-        localStorage.setItem('hikingChatHistory', JSON.stringify(conversationHistory));
+        saveUserChatHistory(conversationHistory);
         console.log('已保存歷史記錄');
     } catch (e) {
         console.error('保存歷史記錄失敗:', e);
@@ -87,7 +84,7 @@ function restoreConversation() {
 
 function clearHistory() {
     conversationHistory = [];
-    localStorage.removeItem('hikingChatHistory');
+    clearUserChatHistory();
     const chatMessages = document.getElementById("chatMessages");
     chatMessages.innerHTML = `
         <div class="welcome-screen" id="welcomeScreen">
@@ -196,6 +193,7 @@ async function sendMessage() {
     userInput.disabled = true;
     sendButton.disabled = true;
     clearButton.disabled = true;
+    document.querySelectorAll('.chip').forEach(c => c.style.pointerEvents = 'none');
     
     // 顯示打字動畫
     showTypingIndicator();
@@ -243,6 +241,7 @@ async function sendMessage() {
             sendButton.disabled = false;
             userInput.disabled = false;
             clearButton.disabled = false;
+            document.querySelectorAll('.chip').forEach(c => c.style.pointerEvents = '');
         } else {
             let trails = [];
             if (data.trails && Array.isArray(data.trails) && data.trails.length > 0) {
@@ -329,5 +328,6 @@ async function sendMessage() {
         sendButton.disabled = false;
         userInput.disabled = false;
         clearButton.disabled = false;
+        document.querySelectorAll('.chip').forEach(c => c.style.pointerEvents = '');
     }
 }

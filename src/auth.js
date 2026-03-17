@@ -72,6 +72,23 @@ function logout() {
     return { success: true, message: '已登出' };
 }
 
+// 注銷帳號
+function deleteAccount() {
+    const user = getCurrentUser();
+    if (!user) return { success: false, message: '未登入' };
+
+    const users = JSON.parse(localStorage.getItem('hikingUsers') || '{}');
+    delete users[user.username];
+    localStorage.setItem('hikingUsers', JSON.stringify(users));
+
+    // 清除該用戶所有數據
+    localStorage.removeItem(`hikingChatHistory_${user.username}`);
+    localStorage.removeItem(`hikingFavorites_${user.username}`);
+    localStorage.removeItem('currentUser');
+
+    return { success: true };
+}
+
 // 獲取用戶的聊天歷史
 function getUserChatHistory() {
     const user = getCurrentUser();

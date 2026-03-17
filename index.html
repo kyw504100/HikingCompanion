@@ -275,9 +275,38 @@
             background: #e8ecf7;
             border-color: #667eea;
         }
+
+        /* Custom Confirm Modal */
+        .hk-modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; z-index: 10000; opacity: 0; transition: opacity 0.25s; pointer-events: none; }
+        .hk-modal-overlay.active { opacity: 1; pointer-events: all; }
+        .hk-modal { background: white; border-radius: 20px; padding: 36px 32px 28px; max-width: 360px; width: 90%; box-shadow: 0 24px 60px rgba(0,0,0,0.25); transform: translateY(20px) scale(0.97); transition: transform 0.25s; text-align: center; }
+        .hk-modal-overlay.active .hk-modal { transform: translateY(0) scale(1); }
+        .hk-modal-icon { font-size: 52px; margin-bottom: 14px; }
+        .hk-modal-title { font-size: 20px; font-weight: 700; color: #222; margin-bottom: 8px; }
+        .hk-modal-msg { font-size: 14px; color: #666; line-height: 1.6; margin-bottom: 24px; }
+        .hk-modal-actions { display: flex; gap: 10px; }
+        .hk-modal-btn { flex: 1; padding: 12px; border-radius: 10px; font-size: 15px; font-weight: 600; border: none; cursor: pointer; transition: all 0.2s; }
+        .hk-modal-btn.cancel { background: #f0f0f0; color: #555; }
+        .hk-modal-btn.cancel:hover { background: #e0e0e0; }
+        .hk-modal-btn.confirm { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+        .hk-modal-btn.confirm:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(102,126,234,0.4); }
+        .hk-modal-btn.danger { background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%); color: white; }
+        .hk-modal-btn.danger:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(238,90,36,0.4); }
+        .menu-item.delete { color: #e74c3c; font-size: 13px; border-top: 1px solid #f0f0f0; }
+        .menu-item.delete:hover { background: #fff5f5; }
     </style>
     </head>
     <body>
+      <!-- Custom Confirm Modal -->
+      <div class="hk-modal-overlay" id="hkModalOverlay">
+        <div class="hk-modal">
+          <div class="hk-modal-icon" id="hkModalIcon"></div>
+          <div class="hk-modal-title" id="hkModalTitle"></div>
+          <div class="hk-modal-msg" id="hkModalMsg"></div>
+          <div class="hk-modal-actions" id="hkModalActions"></div>
+        </div>
+      </div>
+
       <!-- 登入提示彈窗 -->
       <div id="loginModal" class="modal-overlay" onclick="closeLoginModal(event)">
         <div class="modal-content" onclick="event.stopPropagation()">
@@ -477,6 +506,12 @@
                   </svg>
                   登出
                 </button>
+                <button class="menu-item delete" onclick="handleDeleteAccount()">
+                  <svg fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
+                  </svg>
+                  注銷帳號
+                </button>
               </div>
             `;
           } else {
@@ -521,14 +556,55 @@
           });
         }
 
+        function showModal({ icon, title, msg, confirmText, confirmClass, onConfirm, cancelText }) {
+          document.getElementById('hkModalIcon').textContent = icon;
+          document.getElementById('hkModalTitle').textContent = title;
+          document.getElementById('hkModalMsg').textContent = msg;
+          const actions = document.getElementById('hkModalActions');
+          actions.innerHTML = `
+            <button class="hk-modal-btn cancel" id="hkModalCancel">${cancelText || '取消'}</button>
+            <button class="hk-modal-btn ${confirmClass || 'confirm'}" id="hkModalConfirm">${confirmText || '確認'}</button>
+          `;
+          const overlay = document.getElementById('hkModalOverlay');
+          overlay.classList.add('active');
+          document.getElementById('hkModalCancel').onclick = () => overlay.classList.remove('active');
+          document.getElementById('hkModalConfirm').onclick = () => { overlay.classList.remove('active'); onConfirm(); };
+        }
+
         function handleLogout() {
-          if (confirm('確定要登出嗎？')) {
-            logout();
-            isMenuPinned = false;
-            const dropdown = document.getElementById('userMenuDropdown');
-            dropdown.classList.remove('show');
-            updateUserMenu();
-          }
+          showModal({
+            icon: '👋',
+            title: '確定要登出嗎？',
+            msg: '登出後你的聊天記錄會保留，下次登入可以繼續探索香港行山路線 🏔️',
+            confirmText: '登出',
+            confirmClass: 'confirm',
+            onConfirm: () => {
+              logout();
+              isMenuPinned = false;
+              document.getElementById('userMenuDropdown').classList.remove('show');
+              updateUserMenu();
+            }
+          });
+        }
+
+        function handleDeleteAccount() {
+          showModal({
+            icon: '⚠️',
+            title: '注銷帳號',
+            msg: '注銷後你的帳號、聊天記錄及所有收藏路線將會永久刪除，無法復原。你確定要繼續嗎？',
+            confirmText: '繼續',
+            confirmClass: 'danger',
+            onConfirm: () => {
+              showModal({
+                icon: '🗑️',
+                title: '最後確認',
+                msg: '這是最後一次確認。你的所有數據將會永久消失，真的要注銷帳號嗎？',
+                confirmText: '確認注銷',
+                confirmClass: 'danger',
+                onConfirm: () => { deleteAccount(); window.location.href = '/index.html'; }
+              });
+            }
+          });
         }
 
         // 點擊外部關閉菜單

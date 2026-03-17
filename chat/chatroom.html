@@ -65,12 +65,39 @@
         .loading-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); display: none; align-items: center; justify-content: center; z-index: 9999; }
         .loading-spinner { width: 50px; height: 50px; border: 4px solid rgba(255,255,255,0.3); border-top-color: white; border-radius: 50%; animation: spin 1s linear infinite; }
         @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Custom Modal */
+        .hk-modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; z-index: 10000; opacity: 0; transition: opacity 0.25s; pointer-events: none; }
+        .hk-modal-overlay.active { opacity: 1; pointer-events: all; }
+        .hk-modal { background: white; border-radius: 20px; padding: 36px 32px 28px; max-width: 360px; width: 90%; box-shadow: 0 24px 60px rgba(0,0,0,0.25); transform: translateY(20px) scale(0.97); transition: transform 0.25s; text-align: center; }
+        .hk-modal-overlay.active .hk-modal { transform: translateY(0) scale(1); }
+        .hk-modal-icon { font-size: 52px; margin-bottom: 14px; }
+        .hk-modal-title { font-size: 20px; font-weight: 700; color: #222; margin-bottom: 8px; }
+        .hk-modal-msg { font-size: 14px; color: #666; line-height: 1.6; margin-bottom: 24px; }
+        .hk-modal-actions { display: flex; gap: 10px; }
+        .hk-modal-btn { flex: 1; padding: 12px; border-radius: 10px; font-size: 15px; font-weight: 600; border: none; cursor: pointer; transition: all 0.2s; }
+        .hk-modal-btn.cancel { background: #f0f0f0; color: #555; }
+        .hk-modal-btn.cancel:hover { background: #e0e0e0; }
+        .hk-modal-btn.confirm { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+        .hk-modal-btn.confirm:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(102,126,234,0.4); }
+        .hk-modal-btn.danger { background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%); color: white; }
+        .hk-modal-btn.danger:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(238,90,36,0.4); }
     </style>
     
 </head>
 <body>
     <div class="loading-overlay" id="loadingOverlay">
         <div class="loading-spinner"></div>
+    </div>
+
+    <!-- Custom Modal -->
+    <div class="hk-modal-overlay" id="hkModalOverlay">
+        <div class="hk-modal">
+            <div class="hk-modal-icon" id="hkModalIcon"></div>
+            <div class="hk-modal-title" id="hkModalTitle"></div>
+            <div class="hk-modal-msg" id="hkModalMsg"></div>
+            <div class="hk-modal-actions" id="hkModalActions"></div>
+        </div>
     </div>
     
     <div class="chat-container">
@@ -176,8 +203,11 @@
                         </svg>
                         我的收藏
                     </a>
-                    <button onclick="handleChatroomLogout()" class="w-full text-left px-4 py-3 hover:bg-gray-50 text-red-600 font-medium">
+                    <button onclick="handleChatroomLogout()" class="w-full text-left px-4 py-3 hover:bg-gray-50 text-red-600 font-medium flex items-center gap-2">
                         🚪 登出
+                    </button>
+                    <button onclick="handleDeleteAccount()" class="w-full text-left px-4 py-3 hover:bg-red-50 text-red-400 font-medium flex items-center gap-2 border-t border-gray-100" style="font-size:13px;">
+                        🗑️ 注銷帳號
                     </button>
                 `;
             }
@@ -197,11 +227,50 @@
             });
         }
 
+        function showModal({ icon, title, msg, confirmText, confirmClass, onConfirm, cancelText }) {
+            document.getElementById('hkModalIcon').textContent = icon;
+            document.getElementById('hkModalTitle').textContent = title;
+            document.getElementById('hkModalMsg').textContent = msg;
+            const actions = document.getElementById('hkModalActions');
+            actions.innerHTML = `
+                <button class="hk-modal-btn cancel" id="hkModalCancel">${cancelText || '取消'}</button>
+                <button class="hk-modal-btn ${confirmClass || 'confirm'}" id="hkModalConfirm">${confirmText || '確認'}</button>
+            `;
+            const overlay = document.getElementById('hkModalOverlay');
+            overlay.classList.add('active');
+            document.getElementById('hkModalCancel').onclick = () => overlay.classList.remove('active');
+            document.getElementById('hkModalConfirm').onclick = () => { overlay.classList.remove('active'); onConfirm(); };
+        }
+
         function handleChatroomLogout() {
-            if (confirm('登出後將返回主頁，確定要登出嗎？')) {
-                logout();
-                window.location.href = '../index.html';
-            }
+            showModal({
+                icon: '👋',
+                title: '確定要登出嗎？',
+                msg: '登出後你的聊天記錄會保留，下次登入可以繼續探索香港行山路線 🏔️',
+                confirmText: '登出',
+                confirmClass: 'confirm',
+                onConfirm: () => { logout(); window.location.href = '../index.html'; }
+            });
+        }
+
+        function handleDeleteAccount() {
+            showModal({
+                icon: '⚠️',
+                title: '注銷帳號',
+                msg: '注銷後你的帳號、聊天記錄及所有收藏路線將會永久刪除，無法復原。你確定要繼續嗎？',
+                confirmText: '繼續',
+                confirmClass: 'danger',
+                onConfirm: () => {
+                    showModal({
+                        icon: '🗑️',
+                        title: '最後確認',
+                        msg: '這是最後一次確認。你的所有數據將會永久消失，真的要注銷帳號嗎？',
+                        confirmText: '確認注銷',
+                        confirmClass: 'danger',
+                        onConfirm: () => { deleteAccount(); window.location.href = '../index.html'; }
+                    });
+                }
+            });
         }
 
         document.addEventListener('click', function(event) {
