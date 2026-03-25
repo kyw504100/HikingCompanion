@@ -15,6 +15,7 @@ from flask import Flask, request, jsonify
 from flask_cors import CORS
 from sentence_transformers import SentenceTransformer
 import requests
+import geocode
 
 # Remove conflicting SSL env vars
 keys_to_remove = ['REQUESTS_CA_BUNDLE', 'CURL_CA_BUNDLE', 'SSL_CERT_FILE']
@@ -38,6 +39,7 @@ TABLE_NAME = 'hiking_trails'
 INDEX_PATH = 'faiss_db/index.faiss'
 METADATA_PATH = 'faiss_db/metadata.pkl'
 API_KEY = 'sk-53eb9b352ef94e70aefaf6cddc66efd8'
+GCP_KEY = "AIzaSyCv9zuzN5rYiuXkJJNPaEQzVkz5OX3AW6I"
 
 print("Loading embedding model...")
 encoder = SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2')
@@ -338,7 +340,7 @@ class VectorDBClient:
                     get_col('trail_name_ch') + ' ' +
                     get_col('trail_name_en') + ' ' +
                     get_col('introduction_ch') + ' ' +
-                    get_col('introduction_eh') + ' ' +
+                    get_col('introduction_en') + ' ' +
                     get_col('start_transport_ch') + ' ' +
                     get_col('start_transport_en') + ' ' +
                     get_col('region_ch') + ' ' +
@@ -477,7 +479,7 @@ class VectorDBClient:
         if filters.get('scenic'):
             for i in range(len(candidate_df)):
                 intro_ch = str(candidate_df.iloc[i].get('introduction_ch', '')).lower()
-                intro_en = str(candidate_df.iloc[i].get('introduction_eh', '')).lower()
+                intro_en = str(candidate_df.iloc[i].get('introduction_en', '')).lower()
                 hits = sum(1 for sk in SCENIC_KEYWORDS if sk in intro_ch or sk in intro_en)
                 if hits > 0:
                     scenic_flags[i] = scenic_boost * min(1.0, hits / 3)
@@ -567,7 +569,7 @@ def sql_keyword_search(conn, user_msg, filters=None, limit=5):
     if not tokens and not filters:
         return []
 
-    fields = ['trail_name_ch', 'trail_name_en', 'introduction_ch', 'introduction_eh',
+    fields = ['trail_name_ch', 'trail_name_en', 'introduction_ch', 'introduction_en',
               'start_transport_ch', 'start_transport_en', 'region_ch', 'region_en', 'difficult_ch']
     where_clauses = []
     params = []
@@ -616,7 +618,7 @@ def sql_keyword_search(conn, user_msg, filters=None, limit=5):
         scenic_or = []
         for sp in scenic_patterns:
             scenic_or.append(sql.SQL("({} ILIKE %s OR {} ILIKE %s)").format(
-                sql.Identifier('introduction_ch'), sql.Identifier('introduction_eh')))
+                sql.Identifier('introduction_ch'), sql.Identifier('introduction_en')))
             params.extend([f"%{sp}%", f"%{sp}%"])
         scenic_clause = sql.SQL("(") + sql.SQL(" OR ").join(scenic_or) + sql.SQL(")")
         where_clauses.append(scenic_clause)
@@ -669,7 +671,7 @@ def format_trail_for_frontend(row, lang='zh'):
             name = row.get('trail_name_en') or row.get('trail_name_ch', 'Unknown Trail')
             difficulty = row.get('Difficult_En') or row.get('difficult_ch', 'Unknown')
             start_transport = row.get('start_transport_en') or row.get('start_transport_ch', 'Unknown')
-            intro = row.get('introduction_eh') or row.get('introduction_ch', '')
+            intro = row.get('introduction_en') or row.get('introduction_ch', '')
 
             start_point = str(start_transport).split(',')[0].split('(')[0].strip() if start_transport else "Unknown"
 
@@ -745,6 +747,34 @@ def recommend():
         ]
         extracted_location = '、'.join(merged_locations)
         print(f"提取到的地點片語 (AI-only): {extracted_location if extracted_location else '（無）'}")
+
+        if (extracted_location):
+            geocode_result= geocode.geocode_address(extracted_location,GCP_KEY)
+            extracted_coord=(geocode_result['location']['lat'],geocode_result['location']['lng'])
+            
+            try:
+                conn=get_db_connection()
+                with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                    cur.execute("SELECT trail_id, geom_wkt_wgs84 FROM hiking_trails")
+                    extracted_rows = cur.fetchall()
+                    location_distance={}
+                    for row in extracted_rows:
+                        current_location=row['trail_id']
+                        current_coordinate_first,current_coordinate_last=geocode.extract_coordinate(row['geom_wkt_wgs84'],current_location)
+                        current_distance_first=geocode.geocode_distance(extracted_coord,current_coordinate_first)
+                        current_distance_last=geocode.geocode_distance(extracted_coord,current_coordinate_last)
+                        if (current_distance_first<current_distance_last):
+                            location_distance[current_location]=current_distance_first
+                        else:
+                            location_distance[current_location]=current_distance_last 
+                    lowest_3_distance = sorted(location_distance.items(), key=lambda x: x[1])[:3]
+                    for id, distance in lowest_3_distance:
+                        print(f"  [Shortest_Distance] • {id} : {distance} m")
+            except Exception as e:
+                    print(f"SQL error (可能資料庫沒有 PostGIS 或欄位格式不符): {e}")
+        else:
+            print(f" [Geocode] • No Location Provided, Skipped.")
+
 
         # ==== 以下維持原本你的查詢邏輯 ====
         query_text, filters = extract_query_info(user_msg)
