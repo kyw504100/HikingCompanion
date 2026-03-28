@@ -67,6 +67,16 @@ function createTrailCards(trails, container) {
         const length = trail.length || '未知';
         const transport = trail.transport || '未知';
         const features = trail.features || trail.introduction_Ch || '未知';
+        const addHttps = (url) => {
+         if (!url) return '';
+         // 如果有多個 URL（空格分隔），只取第一個
+         const firstUrl = url.trim().split(/\s+/)[0];
+         if (!firstUrl) return '';
+         if (firstUrl.startsWith('http://') || firstUrl.startsWith('https://')) return firstUrl;
+         return 'https://' + firstUrl;
+            };
+        const startingImg = addHttps(trail.starting_image_path);
+        const endingImg   = addHttps(trail.ending_image_path);
         
         // 檢查是否已收藏
         const isFavorited = isTrailFavorited(name);
@@ -90,6 +100,24 @@ function createTrailCards(trails, container) {
                 ${length ? `<p><strong>長度＆時長:</strong> ${length}</p>` : ''}
                 ${transport ? `<p><strong>交通:</strong> ${transport}</p>` : ''}
                 ${features ? `<p><strong>特色:</strong> ${features}</p>` : ''}
+                ${(startingImg || endingImg) ? `
+                <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+                    ${startingImg ? `
+                    <div style="flex:1;min-width:120px;">
+                        <p style="font-size:11px;color:#888;margin:0 0 3px;">📍 起點參考</p>
+                        <img src="${startingImg}" alt="起點"
+                             style="width:100%;border-radius:6px;object-fit:cover;max-height:130px;"
+                             onerror="console.log('圖片載入失敗:', this.src)">
+                    </div>` : ''}
+                    ${endingImg ? `
+                    <div style="flex:1;min-width:120px;">
+                        <p style="font-size:11px;color:#888;margin:0 0 3px;">🏁 終點參考</p>
+                        <img src="${endingImg}" alt="終點"
+                             style="width:100%;border-radius:6px;object-fit:cover;max-height:130px;"
+                             onerror="console.log('圖片載入失敗:', this.src)">
+                    </div>` : ''}
+                </div>` : ''}
+
                 <div class="card-map" id="cardMap${index + 1}" onclick="event.stopPropagation();"></div>
             </div>
         `;
