@@ -28,7 +28,7 @@ CORS(app)
 
 # ========== CONFIG ==========
 DB_CONFIG = {
-    'dbname': 'hiking_trails',
+    'dbname': 'test',
     'user': 'postgres',
     'password': '1234',
     'host': 'localhost',
@@ -690,7 +690,9 @@ def format_trail_for_frontend(row, lang='zh'):
                 "transport": f"Outbound: {str(start_transport)[:120]}...",
                 "features": features_text,
                 "geom_wkt": wkt,
-                "geojson": geojson
+                "geojson": geojson,
+                "starting_image_path": row.get('starting_image_path') or '',
+                "ending_image_path": row.get('ending_image_path') or '',
             }
 
         else:
@@ -716,7 +718,9 @@ def format_trail_for_frontend(row, lang='zh'):
                 "transport": f"去程：{str(start_transport)[:120]}...",
                 "features": features_text,
                 "geom_wkt": wkt,
-                "geojson": geojson
+                "geojson": geojson,
+                "starting_image_path": row.get('starting_image_path') or '',
+                "ending_image_path": row.get('ending_image_path') or '',
             }
 
     except Exception as e:
@@ -780,11 +784,9 @@ def recommend():
         query_text, filters = extract_query_info(user_msg)
         print(f"Detected filters: {filters}")
 
-        has_specific_filters = filters.get('difficulty') or filters.get('region') or filters.get('district')
-        randomize_mode = filters.get('scenic') and not has_specific_filters
-
-        if randomize_mode:
-            print("使用者只詢問風景但沒有指定地點/難度 -> 啟用隨機推薦")
+        # 只有 user 明確要求「最近」才不隨機
+        nearest_requested = any(w in user_msg for w in ['最近', '最短', '最近路線', '離我最近', 'nearest', 'closest'])
+        randomize_mode = not nearest_requested
 
         trail_ids = vector_db.search(query_text, filters=filters, top_k=100, final_k=3, randomize=randomize_mode)
         print(f"Vector DB 回傳 IDs: {trail_ids}")
