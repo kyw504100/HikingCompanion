@@ -1,6 +1,70 @@
 let enterPress = document.getElementById("userInput");
 let conversationHistory = [];
 
+let typingTimeout = null;
+let previewDiv = null;
+// 創建思考雲的函數
+function createThoughtCloud(text) {
+    const thoughtCloud = document.createElement('div');
+    thoughtCloud.id = "thoughtCloud";
+    thoughtCloud.className = "thought-cloud-container";
+    
+    // 創建思考雲的 HTML 結構
+    thoughtCloud.innerHTML = `
+        <div class="thought-cloud">
+            <div class="thought-cloud-bubble">
+                <div class="thought-cloud-text">${escapeHtml(text)}</div>
+            </div>
+            <div class="thought-dots">
+                <div class="thought-dot"></div>
+                <div class="thought-dot"></div>
+                <div class="thought-dot"></div>
+            </div>
+        </div>
+    `;
+    
+    return thoughtCloud;
+}
+
+// 更新思考雲的內容
+function updateThoughtCloud(text) {
+    const existingCloud = document.getElementById("thoughtCloud");
+    const chatMessages = document.getElementById("chatMessages");
+    
+    if (text && text.trim()) {
+        if (existingCloud) {
+            // 更新現有的思考雲
+            const textElement = existingCloud.querySelector('.thought-cloud-text');
+            if (textElement) {
+                textElement.textContent = text;
+            }
+            // 添加思考動畫
+            const dots = existingCloud.querySelector('.thought-dots');
+            if (dots) {
+                dots.style.opacity = '1';
+            }
+        } else {
+            // 創建新的思考雲
+            const thoughtCloud = createThoughtCloud(text);
+            chatMessages.appendChild(thoughtCloud);
+            scrollToBottom();
+        }
+    } else {
+        // 如果沒有文字，移除思考雲
+        if (existingCloud) {
+            existingCloud.remove();
+        }
+    }
+}
+
+// 移除思考雲
+function removeThoughtCloud() {
+    const thoughtCloud = document.getElementById("thoughtCloud");
+    if (thoughtCloud) {
+        thoughtCloud.remove();
+    }
+}
+
 // 從用戶專屬的 localStorage 加載歷史記錄
 function loadHistory() {
     try {
@@ -116,21 +180,22 @@ enterPress.addEventListener("keypress", function(event) {
 // 用戶輸入時實時顯示
 enterPress.addEventListener("input", function() {
     const input = this.value.trim();
-    const previewDiv = document.getElementById("userInputPreview");
     
-    if (input) {
-        if (!previewDiv) {
-            const preview = document.createElement('div');
-            preview.id = "userInputPreview";
-            preview.className = "message message-user";
-            preview.innerHTML = `<div class="message-bubble">${escapeHtml(input)}</div>`;
-            document.getElementById("chatMessages").appendChild(preview);
-            scrollToBottom();
-        } else {
-            previewDiv.querySelector('.message-bubble').textContent = input;
-        }
-    } else if (previewDiv) {
-        previewDiv.remove();
+    // 清除之前的定時器
+    if (typingTimeout) {
+        clearTimeout(typingTimeout);
+    }
+    
+    // 延遲更新思考雲，避免頻繁更新
+    typingTimeout = setTimeout(() => {
+        updateThoughtCloud(input);
+    }, 100);
+});
+
+// 當輸入框失去焦點時，可以考慮移除思考雲（可選）
+enterPress.addEventListener("blur", function() {
+    if (!this.value.trim()) {
+        removeThoughtCloud();
     }
 });
 
@@ -176,9 +241,13 @@ async function sendMessage() {
 
     if (!input) return;
 
-    // 移除預覽，添加正式用戶消息
-    const previewDiv = document.getElementById("userInputPreview");
-    if (previewDiv) previewDiv.remove();
+    // 移除思考雲（因為用戶已經決定發送）
+    removeThoughtCloud();
+    
+    // 清除輸入框的定時器
+    if (typingTimeout) {
+        clearTimeout(typingTimeout);
+    }
     
     const userMessage = document.createElement('div');
     userMessage.className = "message message-user";
