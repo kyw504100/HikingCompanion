@@ -28,7 +28,7 @@ CORS(app)
 
 # ========== CONFIG ==========
 DB_CONFIG = {
-    'dbname': 'test',
+    'dbname': 'hiking_trails',
     'user': 'postgres',
     'password': '1234',
     'host': 'localhost',
@@ -676,7 +676,7 @@ def format_trail_for_frontend(row, lang='zh'):
             start_point = str(start_transport).split(',')[0].split('(')[0].strip() if start_transport else "Unknown"
 
             if intro and str(intro).strip() and str(intro).lower() != 'none':
-                features_text = str(intro)[:200] + "..."
+                features_text = str(intro)
             else:
                 features_text = "(No detailed description available)"
 
@@ -687,7 +687,7 @@ def format_trail_for_frontend(row, lang='zh'):
                 "startPoint": start_point,
                 "route": f"{start_point} → {name}",
                 "length": f"{length_str} / ~{duration_str}",
-                "transport": f"Outbound: {str(start_transport)[:120]}...",
+                "transport": f"Outbound: {str(start_transport)}",
                 "features": features_text,
                 "geom_wkt": wkt,
                 "geojson": geojson,
@@ -704,7 +704,7 @@ def format_trail_for_frontend(row, lang='zh'):
             start_point = str(start_transport).split('，')[0].split('(')[0].strip() if start_transport else "未知"
 
             if intro and str(intro).strip() and str(intro).lower() != 'none':
-                features_text = str(intro)[:200] + "..."
+                features_text = str(intro)
             else:
                 features_text = "（資料庫暫無詳細介紹）"
 
@@ -715,7 +715,7 @@ def format_trail_for_frontend(row, lang='zh'):
                 "startPoint": start_point,
                 "route": f"{start_point} → {name}",
                 "length": f"{round(float(length_m) / 1000, 1) if length_m else 0} 公里 / 約{duration_str if duration else '未知'}",
-                "transport": f"去程：{str(start_transport)[:120]}...",
+                "transport": f"去程：{str(start_transport)}",
                 "features": features_text,
                 "geom_wkt": wkt,
                 "geojson": geojson,
