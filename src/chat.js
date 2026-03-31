@@ -3,13 +3,13 @@ let conversationHistory = [];
 
 let typingTimeout = null;
 let previewDiv = null;
+
 // 創建思考雲的函數
 function createThoughtCloud(text) {
     const thoughtCloud = document.createElement('div');
     thoughtCloud.id = "thoughtCloud";
     thoughtCloud.className = "thought-cloud-container";
     
-    // 創建思考雲的 HTML 結構
     thoughtCloud.innerHTML = `
         <div class="thought-cloud">
             <div class="thought-cloud-bubble">
@@ -33,24 +33,20 @@ function updateThoughtCloud(text) {
     
     if (text && text.trim()) {
         if (existingCloud) {
-            // 更新現有的思考雲
             const textElement = existingCloud.querySelector('.thought-cloud-text');
             if (textElement) {
                 textElement.textContent = text;
             }
-            // 添加思考動畫
             const dots = existingCloud.querySelector('.thought-dots');
             if (dots) {
                 dots.style.opacity = '1';
             }
         } else {
-            // 創建新的思考雲
             const thoughtCloud = createThoughtCloud(text);
             chatMessages.appendChild(thoughtCloud);
             scrollToBottom();
         }
     } else {
-        // 如果沒有文字，移除思考雲
         if (existingCloud) {
             existingCloud.remove();
         }
@@ -100,41 +96,37 @@ function restoreConversation() {
             userMessage.innerHTML = `<div class="message-bubble">${escapeHtml(msg.content)}</div>`;
             chatMessages.appendChild(userMessage);
         } else if (msg.role === 'assistant') {
-            // 檢查是否有結構化數據（路線卡片）
             if (msg.trails && msg.trails.length > 0) {
-                // 顯示開場白
                 if (msg.introText) {
                     const aiMessage = document.createElement('div');
                     aiMessage.className = "message message-ai";
                     aiMessage.innerHTML = `
                         <div class="message-bubble">
                             <p style="margin-bottom: 15px;">${msg.introText}</p>
-                            <p style="font-weight: 600; margin-bottom: 10px;">為你推薦以下行山路線：</p>
+                            <p style="font-weight: 600; margin-bottom: 10px;">${window.i18n ? window.i18n.t('chat.recommend_title') : '為你推薦以下行山路線：'}</p>
                         </div>
                     `;
                     chatMessages.appendChild(aiMessage);
                 }
                 
-                // 重新創建路線卡片
                 const cardsContainer = document.createElement('div');
                 cardsContainer.className = 'trail-cards-container';
                 cardsContainer.style.marginLeft = '20px';
                 chatMessages.appendChild(cardsContainer);
                 createTrailCards(msg.trails, cardsContainer);
                 
-                // 顯示行山小貼士
                 if (msg.tips) {
+                    const tipsTitle = window.i18n ? window.i18n.t('chat.tips_title') : '🏞️ 行山小貼士';
                     const tipsDiv = document.createElement('div');
                     tipsDiv.innerHTML = `
                         <div style="margin: 20px 0 20px 20px; padding: 20px; background: #f8f9fa; border-radius: 10px; border-left: 4px solid #d9534f;">
-                            <h4 style="color: #d9534f; margin-bottom: 15px;">🏞️ 行山小貼士</h4>
+                            <h4 style="color: #d9534f; margin-bottom: 15px;">${tipsTitle}</h4>
                             ${marked.parse(msg.tips)}
                         </div>
                     `;
                     chatMessages.appendChild(tipsDiv);
                 }
             } else {
-                // 簡單文字回應
                 const aiMessage = document.createElement('div');
                 aiMessage.className = "message message-ai";
                 aiMessage.innerHTML = `<div class="message-bubble">${msg.content}</div>`;
@@ -150,17 +142,26 @@ function clearHistory() {
     conversationHistory = [];
     clearUserChatHistory();
     const chatMessages = document.getElementById("chatMessages");
+    
+    const welcomeTitle = window.i18n ? window.i18n.t('chat.welcome_title') : '探索香港最美行山路線';
+    const welcomeSubtitle = window.i18n ? window.i18n.t('chat.welcome_subtitle') : '告訴我你的需求，我會為你推薦最適合的路線';
+    const chipBeginner = window.i18n ? window.i18n.t('chat.chip_beginner') : '🌱 初學者路線';
+    const chipChallenge = window.i18n ? window.i18n.t('chat.chip_challenge') : '⛰️ 挑戰路線';
+    const chipHkIsland = window.i18n ? window.i18n.t('chat.chip_hk_island') : '🏝️ 港島路線';
+    const chipScenic = window.i18n ? window.i18n.t('chat.chip_scenic') : '🌅 風景路線';
+    const chipEnglish = window.i18n ? window.i18n.t('chat.chip_english') : '🌍 English Query';
+    
     chatMessages.innerHTML = `
         <div class="welcome-screen" id="welcomeScreen">
             <div class="welcome-icon">🏞️</div>
-            <div class="welcome-title">探索香港最美行山路線</div>
-            <div class="welcome-subtitle">告訴我你的需求，我會為你推薦最適合的路線</div>
+            <div class="welcome-title">${welcomeTitle}</div>
+            <div class="welcome-subtitle">${welcomeSubtitle}</div>
             <div class="suggestion-chips">
-                <div class="chip" onclick="askQuestion('推薦適合初學者的行山路線')">🌱 初學者路線</div>
-                <div class="chip" onclick="askQuestion('有挑戰性的高級路線')">⛰️ 挑戰路線</div>
-                <div class="chip" onclick="askQuestion('港島區的行山路線')">🏝️ 港島路線</div>
-                <div class="chip" onclick="askQuestion('風景優美的路線')">🌅 風景路線</div>
-                <div class="chip" onclick="askQuestion('Beginner-friendly hiking trails')">🌍 English Query</div>
+                <div class="chip" onclick="askQuestion('${chipBeginner}')">${chipBeginner}</div>
+                <div class="chip" onclick="askQuestion('${chipChallenge}')">${chipChallenge}</div>
+                <div class="chip" onclick="askQuestion('${chipHkIsland}')">${chipHkIsland}</div>
+                <div class="chip" onclick="askQuestion('${chipScenic}')">${chipScenic}</div>
+                <div class="chip" onclick="askQuestion('${chipEnglish}')">${chipEnglish}</div>
             </div>
         </div>
     `;
@@ -177,22 +178,19 @@ enterPress.addEventListener("keypress", function(event) {
     }
 });
 
-// 用戶輸入時實時顯示
+// 用戶輸入時實時顯示思考雲
 enterPress.addEventListener("input", function() {
     const input = this.value.trim();
     
-    // 清除之前的定時器
     if (typingTimeout) {
         clearTimeout(typingTimeout);
     }
     
-    // 延遲更新思考雲，避免頻繁更新
     typingTimeout = setTimeout(() => {
         updateThoughtCloud(input);
     }, 100);
 });
 
-// 當輸入框失去焦點時，可以考慮移除思考雲（可選）
 enterPress.addEventListener("blur", function() {
     if (!this.value.trim()) {
         removeThoughtCloud();
@@ -241,10 +239,8 @@ async function sendMessage() {
 
     if (!input) return;
 
-    // 移除思考雲（因為用戶已經決定發送）
     removeThoughtCloud();
     
-    // 清除輸入框的定時器
     if (typingTimeout) {
         clearTimeout(typingTimeout);
     }
@@ -257,14 +253,12 @@ async function sendMessage() {
     conversationHistory.push({ role: 'user', content: input });
     saveHistory();
     
-    // 清空輸入框
     userInput.value = '';
     userInput.disabled = true;
     sendButton.disabled = true;
     clearButton.disabled = true;
     document.querySelectorAll('.chip').forEach(c => c.style.pointerEvents = 'none');
     
-    // 顯示打字動畫
     showTypingIndicator();
     scrollToBottom();
 
@@ -324,25 +318,25 @@ async function sendMessage() {
             if (trails.length > 0) {
                 const introMatch = markdownText.match(/^([\s\S]*?)(?=\n\s*---\s*\n|\n\s*###|\n\s*\*\*\d+\.|\n\s*\d+\.)/);
                 const introText = introMatch ? introMatch[1].trim() : '';
+                const recommendTitle = window.i18n ? window.i18n.t('chat.recommend_title') : '為你推薦以下行山路線：';
                 
                 aiMessage.innerHTML = `
                     <div class="message-bubble">
                         ${introText ? `<p style="margin-bottom: 15px;">${introText}</p>` : ''}
-                        <p style="font-weight: 600; margin-bottom: 10px;">為你推薦以下行山路線：</p>
+                        <p style="font-weight: 600; margin-bottom: 10px;">${recommendTitle}</p>
                     </div>
                 `;
                 chatMessages.appendChild(aiMessage);
                 
-                // 創建路線卡片容器
                 const cardsContainer = document.createElement('div');
                 cardsContainer.className = 'trail-cards-container';
                 cardsContainer.style.marginLeft = '20px';
+
+                console.log('傳入卡片的trails:', trails.map(t => ({ name: t.name, img: t.starting_image_path })));
                 chatMessages.appendChild(cardsContainer);
                 
-                console.log('傳入卡片的trails:', trails.map(t => ({ name: t.name, img: t.starting_image_path })));
                 createTrailCards(trails, cardsContainer);
                 
-                // 提取和顯示行山小貼士
                 let tipsMatch = markdownText.match(/### \*\*.*?行山小貼士\*\*([\s\S]*?)(?=\n\n|有問題|希望|需要|$)/);
                 if (!tipsMatch) {
                     tipsMatch = markdownText.match(/### 行山小貼士([\s\S]*?)(?=\n\n|有問題|希望|需要|$)/);
@@ -357,17 +351,17 @@ async function sendMessage() {
                 let tipsText = '';
                 if (tipsMatch) {
                     tipsText = tipsMatch[1].trim();
+                    const tipsTitle = window.i18n ? window.i18n.t('chat.tips_title') : '🏞️ 行山小貼士';
                     const tipsDiv = document.createElement('div');
                     tipsDiv.innerHTML = `
                         <div style="margin: 20px 0 20px 20px; padding: 20px; background: #f8f9fa; border-radius: 10px; border-left: 4px solid #d9534f;">
-                            <h4 style="color: #d9534f; margin-bottom: 15px;">🏞️ 行山小貼士</h4>
+                            <h4 style="color: #d9534f; margin-bottom: 15px;">${tipsTitle}</h4>
                             ${marked.parse(tipsText)}
                         </div>
                     `;
                     chatMessages.appendChild(tipsDiv);
                 }
                 
-                // 保存結構化數據
                 conversationHistory.push({ 
                     role: 'assistant', 
                     content: markdownText,
@@ -401,3 +395,8 @@ async function sendMessage() {
         document.querySelectorAll('.chip').forEach(c => c.style.pointerEvents = '');
     }
 }
+
+// 監聽語言切換事件，重新載入頁面以更新動態內容
+window.addEventListener('languageChanged', () => {
+    location.reload();
+});

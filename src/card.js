@@ -55,6 +55,20 @@ function createTrailCards(trails, container) {
     const cardsContainer = container || document.getElementById('trail-cards');
     if (!cardsContainer) return;
     
+    // 獲取當前語言
+    const currentLang = window.i18n ? window.i18n.getCurrentLanguage() : 'zh';
+    
+    // 獲取翻譯文字
+    const difficultyLabel = window.i18n ? window.i18n.t('card.difficulty') : '難度';
+    const startPointLabel = window.i18n ? window.i18n.t('card.start_point') : '起點';
+    const clickHint = window.i18n ? window.i18n.t('card.click_hint') : '點擊查看詳細資料';
+    const routeLabel = window.i18n ? window.i18n.t('card.route') : '路線';
+    const lengthLabel = window.i18n ? window.i18n.t('card.length_duration') : '長度＆時長';
+    const transportLabel = window.i18n ? window.i18n.t('card.transport') : '交通';
+    const featuresLabel = window.i18n ? window.i18n.t('card.features') : '特色';
+    const startImgLabel = window.i18n ? window.i18n.t('card.start_img_label') : '📍 起點參考';
+    const endImgLabel = window.i18n ? window.i18n.t('card.end_img_label') : '🏁 終點參考';
+    
     trails.forEach((trail, index) => {
         const card = document.createElement('div');
         card.className = 'trail-card';
@@ -67,16 +81,17 @@ function createTrailCards(trails, container) {
         const length = trail.length || '未知';
         const transport = trail.transport || '未知';
         const features = trail.features || trail.introduction_Ch || '未知';
+        
         const addHttps = (url) => {
-         if (!url) return '';
-         // 如果有多個 URL（空格分隔），只取第一個
-         const firstUrl = url.trim().split(/\s+/)[0];
-         if (!firstUrl) return '';
-         if (firstUrl.startsWith('http://') || firstUrl.startsWith('https://')) return firstUrl;
-         return 'https://' + firstUrl;
-            };
+            if (!url) return '';
+            const firstUrl = url.trim().split(/\s+/)[0];
+            if (!firstUrl) return '';
+            if (firstUrl.startsWith('http://') || firstUrl.startsWith('https://')) return firstUrl;
+            return 'https://' + firstUrl;
+        };
+        
         const startingImg = addHttps(trail.starting_image_path);
-        const endingImg   = addHttps(trail.ending_image_path);
+        const endingImg = addHttps(trail.ending_image_path);
         
         // 檢查是否已收藏
         const isFavorited = isTrailFavorited(name);
@@ -85,39 +100,38 @@ function createTrailCards(trails, container) {
         
         card.innerHTML = `
             <div class="card-header">
-                <div class="card-title">${name}</div>
+                <div class="card-title">${escapeHtml(name)}</div>
                 <button class="favorite-btn ${heartClass}" onclick="toggleFavorite(event, this)" data-trail='${JSON.stringify(trail).replace(/'/g, "&apos;")}'>
                     ${heartIcon}
                 </button>
             </div>
             <div class="card-basic-info">
-                <span><strong>難度:</strong> ${difficulty}</span>
-                <span><strong>起點:</strong> ${startPoint}</span>
+                <span><strong>${difficultyLabel}:</strong> ${escapeHtml(difficulty)}</span>
+                <span><strong>${startPointLabel}:</strong> ${escapeHtml(startPoint)}</span>
             </div>
-            <div class="click-hint">點擊查看詳細資料</div>
+            <div class="click-hint">${clickHint}</div>
             <div class="card-details">
-                ${route ? `<p><strong>路線:</strong> ${route}</p>` : ''}
-                ${length ? `<p><strong>長度＆時長:</strong> ${length}</p>` : ''}
-                ${transport ? `<p><strong>交通:</strong> ${transport}</p>` : ''}
-                ${features ? `<p><strong>特色:</strong> ${features}</p>` : ''}
+                ${route ? `<p><strong>${routeLabel}:</strong> ${escapeHtml(route)}</p>` : ''}
+                ${length ? `<p><strong>${lengthLabel}:</strong> ${escapeHtml(length)}</p>` : ''}
+                ${transport ? `<p><strong>${transportLabel}:</strong> ${escapeHtml(transport)}</p>` : ''}
+                ${features ? `<p><strong>${featuresLabel}:</strong> ${escapeHtml(features)}</p>` : ''}
                 ${(startingImg || endingImg) ? `
                 <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
                     ${startingImg ? `
                     <div style="flex:1;min-width:120px;">
-                        <p style="font-size:11px;color:#888;margin:0 0 3px;">📍 起點參考</p>
+                        <p style="font-size:11px;color:#888;margin:0 0 3px;">${startImgLabel}</p>
                         <img src="${startingImg}" alt="起點"
                              style="width:100%;border-radius:6px;object-fit:cover;max-height:130px;"
                              onerror="console.log('圖片載入失敗:', this.src)">
                     </div>` : ''}
                     ${endingImg ? `
                     <div style="flex:1;min-width:120px;">
-                        <p style="font-size:11px;color:#888;margin:0 0 3px;">🏁 終點參考</p>
+                        <p style="font-size:11px;color:#888;margin:0 0 3px;">${endImgLabel}</p>
                         <img src="${endingImg}" alt="終點"
                              style="width:100%;border-radius:6px;object-fit:cover;max-height:130px;"
                              onerror="console.log('圖片載入失敗:', this.src)">
                     </div>` : ''}
                 </div>` : ''}
-
                 <div class="card-map" id="cardMap${index + 1}" onclick="event.stopPropagation();"></div>
             </div>
         `;
@@ -135,7 +149,6 @@ function createTrailCards(trails, container) {
 function toggleCard(card, startPoint, geomWkt = '') {
     const isExpanded = card.classList.contains('expanded');
     
-    // 不再關閉其他卡片，只切換當前卡片
     if (!isExpanded) {
         card.classList.add('expanded');
         const mapElement = card.querySelector('.card-map');
@@ -167,19 +180,17 @@ async function initCardMap(mapElement, startPoint, geomWkt = '') {
                 .split(',')
                 .map(p => {
                     const [lng, lat] = p.trim().split(/\s+/).map(Number);
-                    return [lat, lng]; // Leaflet格式: [lat, lng]
+                    return [lat, lng];
                 })
                 .filter(p => !isNaN(p[0]) && !isNaN(p[1]));
 
             if (coords.length > 1) {
-                // 繪製真實路線（紅色粗線）
                 const polyline = L.polyline(coords, {
                     color: '#d4380d',
                     weight: 6,
                     opacity: 0.9
                 }).addTo(map);
                 
-                // 起點標記（綠色）
                 L.marker(coords[0], {
                     icon: L.icon({
                         iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png',
@@ -191,7 +202,6 @@ async function initCardMap(mapElement, startPoint, geomWkt = '') {
                     })
                 }).addTo(map).bindPopup(`<b>起點:</b> ${startPoint}`);
                 
-                // 終點標記（紅色）
                 const endPoint = coords[coords.length - 1];
                 L.marker(endPoint, {
                     icon: L.icon({
@@ -205,7 +215,7 @@ async function initCardMap(mapElement, startPoint, geomWkt = '') {
                 }).addTo(map).bindPopup('<b>終點</b>');
                 
                 map.fitBounds(polyline.getBounds(), { padding: [20, 20] });
-                return; // 成功使用RAG數據，直接返回
+                return;
             }
         } catch (e) {
             console.warn('RAG路線解析失敗:', e);
@@ -295,6 +305,12 @@ function getLocationCoordinates(locationName) {
     return [22.3193, 114.1694];
 }
 
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
 // 收藏功能
 function toggleFavorite(event, button) {
     event.stopPropagation();
@@ -303,20 +319,20 @@ function toggleFavorite(event, button) {
     const trailName = trailData.name || trailData.Trail_name_Ch;
     
     if (button.classList.contains('favorited')) {
-        // 取消收藏
         const result = removeTrailFromFavorites(trailName);
         if (result.success) {
             button.classList.remove('favorited');
             button.textContent = '♡';
-            showToast('已取消收藏');
+            const message = window.i18n ? window.i18n.t('card.favorite_remove') : '已取消收藏';
+            showToast(message);
         }
     } else {
-        // 添加收藏
         const result = saveTrailToFavorites(trailData);
         if (result.success) {
             button.classList.add('favorited');
             button.textContent = '❤️';
-            showToast('收藏成功！');
+            const message = window.i18n ? window.i18n.t('card.favorite_add') : '收藏成功！';
+            showToast(message);
         } else {
             showToast(result.message);
         }

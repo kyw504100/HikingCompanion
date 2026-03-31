@@ -127,7 +127,6 @@
             word-wrap: break-word;
         }
 
-        /* 思考點點動畫 */
         .thought-dots {
             display: flex;
             gap: 4px;
@@ -163,9 +162,23 @@
             }
         }
 
-        /* 確保思考雲不會干擾其他元素 */
         .thought-cloud-container + .message {
             margin-top: 10px;
+        }
+
+        .lang-btn {
+            cursor: pointer;
+            transition: all 0.3s;
+            padding: 5px 12px;
+            border-radius: 20px;
+            background: rgba(255,255,255,0.2);
+            color: white;
+            border: none;
+            font-size: 14px;
+        }
+        .lang-btn:hover {
+            background: rgba(255,255,255,0.3);
+            transform: scale(1.05);
         }
     </style>
     
@@ -194,11 +207,15 @@
                     </svg>
                 </button>
                 <div>
-                    <div class="header-title">🏔️ Hong Kong Hiking Companion</div>
-                    <div class="header-subtitle">AI-Powered Trail Recommendations</div>
+                    <div class="header-title" data-i18n="chat.title">🏔️ Hong Kong Hiking Companion</div>
+                    <div class="header-subtitle" data-i18n="chat.subtitle">AI-Powered Trail Recommendations</div>
                 </div>
             </div>
             <div class="header-right">
+                <div class="flex items-center gap-2 mr-3" id="languageSwitcher">
+                    <button data-lang="zh" class="lang-btn">中文</button>
+                    <button data-lang="en" class="lang-btn">English</button>
+                </div>
                 <button id="chatroomUserBtn" class="user-profile-btn" onclick="toggleChatroomUserMenuClick(event)">
                     <svg width="20" height="20" fill="white" viewBox="0 0 24 24">
                         <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
@@ -213,14 +230,14 @@
         <div class="chat-messages" id="chatMessages">
             <div class="welcome-screen" id="welcomeScreen">
                 <div class="welcome-icon">🏞️</div>
-                <div class="welcome-title">探索香港最美行山路線</div>
-                <div class="welcome-subtitle">告訴我你的需求，我會為你推薦最適合的路線</div>
+                <div class="welcome-title" data-i18n="chat.welcome_title">探索香港最美行山路線</div>
+                <div class="welcome-subtitle" data-i18n="chat.welcome_subtitle">告訴我你的需求，我會為你推薦最適合的路線</div>
                 <div class="suggestion-chips">
-                    <div class="chip" onclick="askQuestion('推薦適合初學者的行山路線')">🌱 初學者路線</div>
-                    <div class="chip" onclick="askQuestion('有挑戰性的高級路線')">⛰️ 挑戰路線</div>
-                    <div class="chip" onclick="askQuestion('港島區的行山路線')">🏝️ 港島路線</div>
-                    <div class="chip" onclick="askQuestion('風景優美的路線')">🌅 風景路線</div>
-                    <div class="chip" onclick="askQuestion('Beginner-friendly hiking trails')">🌍 English Query</div>
+                    <div class="chip" onclick="askQuestion(window.i18n ? window.i18n.t('chat.chip_beginner') : '推薦適合初學者的行山路線')" data-i18n="chat.chip_beginner">🌱 初學者路線</div>
+                    <div class="chip" onclick="askQuestion(window.i18n ? window.i18n.t('chat.chip_challenge') : '有挑戰性的高級路線')" data-i18n="chat.chip_challenge">⛰️ 挑戰路線</div>
+                    <div class="chip" onclick="askQuestion(window.i18n ? window.i18n.t('chat.chip_hk_island') : '港島區的行山路線')" data-i18n="chat.chip_hk_island">🏝️ 港島路線</div>
+                    <div class="chip" onclick="askQuestion(window.i18n ? window.i18n.t('chat.chip_scenic') : '風景優美的路線')" data-i18n="chat.chip_scenic">🌅 風景路線</div>
+                    <div class="chip" onclick="askQuestion(window.i18n ? window.i18n.t('chat.chip_english') : 'Beginner-friendly hiking trails')" data-i18n="chat.chip_english">🌍 English Query</div>
                 </div>
             </div>
         </div>
@@ -228,12 +245,12 @@
         <div class="chat-input-container">
             <div class="input-wrapper">
                 <button id="clearButton" onclick="clearHistory()">
-                    <span class="tooltip">Clear History</span>
+                    <span class="tooltip" data-i18n="chat.clear_tooltip">Clear History</span>
                     <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
                         <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
                     </svg>
                 </button>
-                <input type="text" id="userInput" placeholder="輸入你的問題... (支援中英文)" />
+                <input type="text" id="userInput" data-i18n="chat.input_placeholder" placeholder="輸入你的問題... (支援中英文)" />
                 <button id="sendButton" onclick="sendMessage()">
                     <svg width="20" height="20" fill="white" viewBox="0 0 24 24">
                         <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
@@ -242,6 +259,13 @@
             </div>
         </div>
     </div>
+    
+    <script src="../src/i18n.js"></script>
+    <script src="../src/auth.js"></script>
+    <script src="../src/chat.js"></script>
+    <script src="../src/card.js"></script>
+    <script src="./node_modules/preline/dist/preline.js"></script>
+    <script src="./node_modules/flowbite/dist/flowbite.min.js"></script>
     
     <script>
         function askQuestion(question) {
@@ -268,6 +292,9 @@
             const menu = document.getElementById('chatroomUserMenu');
             const content = document.getElementById('chatroomUserMenuContent');
             const user = getCurrentUser();
+            const favoritesText = window.i18n ? window.i18n.t('common.favorites') : '我的收藏';
+            const logoutText = window.i18n ? window.i18n.t('common.logout') : '登出';
+            const deleteText = window.i18n ? window.i18n.t('common.delete_account') : '注銷帳號';
             
             if (user) {
                 content.innerHTML = `
@@ -278,7 +305,7 @@
                             </div>
                             <div>
                                 <div class="font-semibold text-gray-800">${user.username}</div>
-                                <div class="text-xs text-gray-500">已登入</div>
+                                <div class="text-xs text-gray-500">${window.i18n ? window.i18n.t('common.logged_in') : '已登入'}</div>
                             </div>
                         </div>
                     </div>
@@ -286,18 +313,17 @@
                         <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24">
                             <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
                         </svg>
-                        我的收藏
+                        ${favoritesText}
                     </a>
                     <button onclick="handleChatroomLogout()" class="w-full text-left px-4 py-3 hover:bg-gray-50 text-red-600 font-medium flex items-center gap-2">
-                        🚪 登出
+                        🚪 ${logoutText}
                     </button>
                     <button onclick="handleDeleteAccount()" class="w-full text-left px-4 py-3 hover:bg-red-50 text-red-400 font-medium flex items-center gap-2 border-t border-gray-100" style="font-size:13px;">
-                        🗑️ 注銷帳號
+                        🗑️ ${deleteText}
                     </button>
                 `;
             }
             
-            // 設置 hover 事件
             button.addEventListener('mouseenter', function() {
                 if (!isChatroomMenuPinned) {
                     menu.classList.remove('hidden');
@@ -317,9 +343,10 @@
             document.getElementById('hkModalTitle').textContent = title;
             document.getElementById('hkModalMsg').textContent = msg;
             const actions = document.getElementById('hkModalActions');
+            const cancelBtnText = cancelText || (window.i18n ? window.i18n.t('modal.cancel') : '取消');
             actions.innerHTML = `
-                <button class="hk-modal-btn cancel" id="hkModalCancel">${cancelText || '取消'}</button>
-                <button class="hk-modal-btn ${confirmClass || 'confirm'}" id="hkModalConfirm">${confirmText || '確認'}</button>
+                <button class="hk-modal-btn cancel" id="hkModalCancel">${cancelBtnText}</button>
+                <button class="hk-modal-btn ${confirmClass || 'confirm'}" id="hkModalConfirm">${confirmText}</button>
             `;
             const overlay = document.getElementById('hkModalOverlay');
             overlay.classList.add('active');
@@ -328,29 +355,38 @@
         }
 
         function handleChatroomLogout() {
+            const logoutTitle = window.i18n ? window.i18n.t('modal.logout_title') : '確定要登出嗎？';
+            const logoutMsg = window.i18n ? window.i18n.t('modal.logout_msg') : '登出後你的聊天記錄會保留，下次登入可以繼續探索香港行山路線 🏔️';
+            const confirmLogout = window.i18n ? window.i18n.t('modal.confirm_logout') : '登出';
             showModal({
                 icon: '👋',
-                title: '確定要登出嗎？',
-                msg: '登出後你的聊天記錄會保留，下次登入可以繼續探索香港行山路線 🏔️',
-                confirmText: '登出',
+                title: logoutTitle,
+                msg: logoutMsg,
+                confirmText: confirmLogout,
                 confirmClass: 'confirm',
                 onConfirm: () => { logout(); window.location.href = '../index.html'; }
             });
         }
 
         function handleDeleteAccount() {
+            const deleteTitle = window.i18n ? window.i18n.t('modal.delete_title') : '注銷帳號';
+            const deleteMsg = window.i18n ? window.i18n.t('modal.delete_msg') : '注銷後你的帳號、聊天記錄及所有收藏路線將會永久刪除，無法復原。你確定要繼續嗎？';
+            const confirmDelete = window.i18n ? window.i18n.t('modal.confirm_delete') : '繼續';
             showModal({
                 icon: '⚠️',
-                title: '注銷帳號',
-                msg: '注銷後你的帳號、聊天記錄及所有收藏路線將會永久刪除，無法復原。你確定要繼續嗎？',
-                confirmText: '繼續',
+                title: deleteTitle,
+                msg: deleteMsg,
+                confirmText: confirmDelete,
                 confirmClass: 'danger',
                 onConfirm: () => {
+                    const finalTitle = window.i18n ? window.i18n.t('modal.delete_final_title') : '最後確認';
+                    const finalMsg = window.i18n ? window.i18n.t('modal.delete_final_msg') : '這是最後一次確認。你的所有數據將會永久消失，真的要注銷帳號嗎？';
+                    const finalConfirm = window.i18n ? window.i18n.t('modal.confirm_delete_final') : '確認注銷';
                     showModal({
                         icon: '🗑️',
-                        title: '最後確認',
-                        msg: '這是最後一次確認。你的所有數據將會永久消失，真的要注銷帳號嗎？',
-                        confirmText: '確認注銷',
+                        title: finalTitle,
+                        msg: finalMsg,
+                        confirmText: finalConfirm,
                         confirmClass: 'danger',
                         onConfirm: () => { deleteAccount(); window.location.href = '../index.html'; }
                     });
@@ -368,15 +404,12 @@
         });
 
         window.addEventListener('DOMContentLoaded', function() {
+            if (window.i18n) {
+                window.i18n.initI18n();
+            }
             if (!requireLogin('../index.html')) return;
             updateChatroomUserMenu();
         });
     </script>
-    <script src="../src/auth.js"></script>
-    <script src="../src/auth.js"></script>
-    <script src="../src/chat.js"></script>
-    <script src="../src/card.js"></script>
-    <script src="./node_modules/preline/dist/preline.js"></script>
-    <script src="./node_modules/flowbite/dist/flowbite.min.js"></script>
 </body>
 </html>

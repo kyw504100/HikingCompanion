@@ -14,15 +14,18 @@ function isLoggedIn() {
 // 註冊新用戶
 function signUp(username, password) {
     if (!username || !password) {
-        return { success: false, message: '用戶名和密碼不能為空' };
+        const errorMsg = window.i18n ? window.i18n.t('login.error_empty') : '請輸入用戶名和密碼';
+        return { success: false, message: errorMsg };
     }
     
     if (username.length < 3) {
-        return { success: false, message: '用戶名至少需要3個字符' };
+        const errorMsg = window.i18n ? window.i18n.t('signup.username_length') : '用戶名至少需要3個字符';
+        return { success: false, message: errorMsg };
     }
     
     if (password.length < 6) {
-        return { success: false, message: '密碼至少需要6個字符' };
+        const errorMsg = window.i18n ? window.i18n.t('signup.password_length') : '密碼至少需要6個字符';
+        return { success: false, message: errorMsg };
     }
     
     // 獲取所有用戶
@@ -30,7 +33,8 @@ function signUp(username, password) {
     
     // 檢查用戶名是否已存在
     if (users[username]) {
-        return { success: false, message: '用戶名已存在' };
+        const errorMsg = window.i18n ? window.i18n.t('signup.error_username_exists') : '用戶名已存在';
+        return { success: false, message: errorMsg };
     }
     
     // 創建新用戶
@@ -41,35 +45,41 @@ function signUp(username, password) {
     };
     
     localStorage.setItem('hikingUsers', JSON.stringify(users));
-    return { success: true, message: '註冊成功！' };
+    const successMsg = window.i18n ? window.i18n.t('signup.success') : '註冊成功！';
+    return { success: true, message: successMsg };
 }
 
 // 登入
 function login(username, password) {
     if (!username || !password) {
-        return { success: false, message: '請輸入用戶名和密碼' };
+        const errorMsg = window.i18n ? window.i18n.t('login.error_empty') : '請輸入用戶名和密碼';
+        return { success: false, message: errorMsg };
     }
     
     const users = JSON.parse(localStorage.getItem('hikingUsers') || '{}');
     const user = users[username];
     
     if (!user) {
-        return { success: false, message: '用戶名不存在' };
+        const errorMsg = window.i18n ? window.i18n.t('login.error_invalid') : '用戶名不存在';
+        return { success: false, message: errorMsg };
     }
     
     if (user.password !== password) {
-        return { success: false, message: '密碼錯誤' };
+        const errorMsg = window.i18n ? window.i18n.t('login.error_invalid') : '密碼錯誤';
+        return { success: false, message: errorMsg };
     }
     
     // 保存當前登入用戶
     localStorage.setItem('currentUser', JSON.stringify({ username: username }));
-    return { success: true, message: '登入成功！' };
+    const successMsg = window.i18n ? window.i18n.t('login.success') : '登入成功！';
+    return { success: true, message: successMsg };
 }
 
 // 登出
 function logout() {
     localStorage.removeItem('currentUser');
-    return { success: true, message: '已登出' };
+    const successMsg = window.i18n ? window.i18n.t('common.logout') : '已登出';
+    return { success: true, message: successMsg };
 }
 
 // 注銷帳號
@@ -120,7 +130,8 @@ function clearUserChatHistory() {
 // 檢查登入狀態並重定向
 function requireLogin(redirectTo = '../index.html') {
     if (!isLoggedIn()) {
-        alert('請先登入才能使用智能行山助手');
+        const alertMsg = window.i18n ? window.i18n.t('modal.login_required_msg') : '請先登入才能使用智能行山助手';
+        alert(alertMsg);
         window.location.href = redirectTo;
         return false;
     }
@@ -130,7 +141,10 @@ function requireLogin(redirectTo = '../index.html') {
 // 收藏路線
 function saveTrailToFavorites(trail) {
     const user = getCurrentUser();
-    if (!user) return { success: false, message: '請先登入' };
+    if (!user) {
+        const errorMsg = window.i18n ? window.i18n.t('card.favorite_login_first') : '請先登入';
+        return { success: false, message: errorMsg };
+    }
     
     const key = `hikingFavorites_${user.username}`;
     let favorites = JSON.parse(localStorage.getItem(key) || '[]');
@@ -138,7 +152,8 @@ function saveTrailToFavorites(trail) {
     // 檢查是否已收藏（根據路線名稱）
     const exists = favorites.some(fav => fav.name === trail.name);
     if (exists) {
-        return { success: false, message: '已經收藏過此路線' };
+        const errorMsg = window.i18n ? window.i18n.t('card.favorite_exists') : '已經收藏過此路線';
+        return { success: false, message: errorMsg };
     }
     
     // 添加時間戳
@@ -146,7 +161,8 @@ function saveTrailToFavorites(trail) {
     favorites.unshift(trail); // 添加到開頭
     
     localStorage.setItem(key, JSON.stringify(favorites));
-    return { success: true, message: '收藏成功！' };
+    const successMsg = window.i18n ? window.i18n.t('card.favorite_add') : '收藏成功！';
+    return { success: true, message: successMsg };
 }
 
 // 取消收藏路線
@@ -160,7 +176,8 @@ function removeTrailFromFavorites(trailName) {
     favorites = favorites.filter(fav => fav.name !== trailName);
     
     localStorage.setItem(key, JSON.stringify(favorites));
-    return { success: true, message: '已取消收藏' };
+    const successMsg = window.i18n ? window.i18n.t('card.favorite_remove') : '已取消收藏';
+    return { success: true, message: successMsg };
 }
 
 // 獲取用戶的收藏列表

@@ -127,14 +127,40 @@
             margin-bottom: 20px;
             display: none;
         }
+        .lang-switcher {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            gap: 10px;
+        }
+        .lang-btn {
+            padding: 8px 16px;
+            background: rgba(255,255,255,0.2);
+            border: none;
+            border-radius: 20px;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        .lang-btn:hover {
+            background: rgba(255,255,255,0.3);
+            transform: scale(1.05);
+        }
     </style>
 </head>
 <body>
+    <div class="lang-switcher" id="languageSwitcher">
+        <button data-lang="zh" class="lang-btn">中文</button>
+        <button data-lang="en" class="lang-btn">English</button>
+    </div>
+
     <div class="login-container">
         <div class="logo-section">
             <img src="/favicons/favicon.svg" alt="Logo">
-            <h1>歡迎回來</h1>
-            <p>登入你的帳號以繼續使用</p>
+            <h1 data-i18n="login.title">歡迎回來</h1>
+            <p data-i18n="login.subtitle">登入你的帳號以繼續使用</p>
         </div>
 
         <div id="errorMessage" class="error-message"></div>
@@ -142,29 +168,30 @@
 
         <form id="loginForm" onsubmit="handleLogin(event)">
             <div class="form-group">
-                <label for="username">用戶名</label>
-                <input type="text" id="username" name="username" required placeholder="請輸入用戶名">
+                <label for="username" data-i18n="login.username">用戶名</label>
+                <input type="text" id="username" name="username" required data-i18n="login.username_placeholder" placeholder="請輸入用戶名">
             </div>
 
             <div class="form-group">
-                <label for="password">密碼</label>
-                <input type="password" id="password" name="password" required placeholder="請輸入密碼">
+                <label for="password" data-i18n="login.password">密碼</label>
+                <input type="password" id="password" name="password" required data-i18n="login.password_placeholder" placeholder="請輸入密碼">
             </div>
 
-            <button type="submit" class="btn-primary">🔑 登入</button>
+            <button type="submit" class="btn-primary" data-i18n="login.button">🔑 登入</button>
         </form>
 
-        <div class="divider">或</div>
+        <div class="divider" data-i18n="login.or">或</div>
 
         <div class="link-text">
-            還沒有帳號？ <a href="signup.html">立即註冊</a>
+            <span data-i18n="login.no_account">還沒有帳號？</span> <a href="signup.html" data-i18n="login.signup_link">立即註冊</a>
         </div>
 
         <div class="link-text" style="margin-top: 15px;">
-            <a href="../index.html">← 返回主頁</a>
+            <a href="../index.html" data-i18n="common.back_home">← 返回主頁</a>
         </div>
     </div>
 
+    <script src="../src/i18n.js"></script>
     <script src="../src/auth.js"></script>
     <script>
         function handleLogin(event) {
@@ -181,16 +208,24 @@
             const result = login(username, password);
             
             if (result.success) {
-                successMsg.textContent = result.message + ' 正在跳轉...';
+                const successText = window.i18n ? window.i18n.t('login.success') : '登入成功！正在跳轉...';
+                successMsg.textContent = successText;
                 successMsg.style.display = 'block';
                 setTimeout(() => {
                     window.location.href = '../chat/chatroom.html';
                 }, 1000);
             } else {
-                errorMsg.textContent = result.message;
+                const errorText = window.i18n ? window.i18n.t('login.error_invalid') : '用戶名或密碼錯誤';
+                errorMsg.textContent = errorText;
                 errorMsg.style.display = 'block';
             }
         }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            if (window.i18n) {
+                window.i18n.initI18n();
+            }
+        });
     </script>
 </body>
 </html>

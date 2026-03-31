@@ -168,14 +168,40 @@
             margin-bottom: 20px;
             display: none;
         }
+        .lang-switcher {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            gap: 10px;
+        }
+        .lang-btn {
+            padding: 8px 16px;
+            background: rgba(255,255,255,0.2);
+            border: none;
+            border-radius: 20px;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        .lang-btn:hover {
+            background: rgba(255,255,255,0.3);
+            transform: scale(1.05);
+        }
     </style>
 </head>
 <body>
+    <div class="lang-switcher" id="languageSwitcher">
+        <button data-lang="zh" class="lang-btn">中文</button>
+        <button data-lang="en" class="lang-btn">English</button>
+    </div>
+
     <div class="signup-container">
         <div class="logo-section">
             <img src="/favicons/favicon.svg" alt="Logo">
-            <h1>創建新帳號</h1>
-            <p>加入我們，開始你的行山之旅</p>
+            <h1 data-i18n="signup.title">創建新帳號</h1>
+            <p data-i18n="signup.subtitle">加入我們，開始你的行山之旅</p>
         </div>
 
         <div id="errorMessage" class="error-message"></div>
@@ -183,62 +209,71 @@
 
         <form id="signupForm" onsubmit="handleSignUp(event)">
             <div class="form-group">
-                <label for="username">用戶名</label>
+                <label for="username" data-i18n="signup.username">用戶名</label>
                 <div class="input-wrapper">
-                    <input type="text" id="username" name="username" required placeholder="請輸入用戶名">
+                    <input type="text" id="username" name="username" required data-i18n="signup.username_placeholder" placeholder="請輸入用戶名">
                     <span class="validation-icon" id="usernameIcon"></span>
                 </div>
                 <div class="requirement-list">
-                    <div class="requirement-item" id="usernameLength">✓ 至少 3 個字符</div>
-                    <div class="requirement-item" id="usernameFormat">✓ 只能包含字母、數字和下劃線</div>
+                    <div class="requirement-item" id="usernameLength" data-i18n="signup.username_length">至少 3 個字符</div>
+                    <div class="requirement-item" id="usernameFormat" data-i18n="signup.username_format">只能包含字母、數字和下劃線</div>
                 </div>
             </div>
 
             <div class="form-group">
-                <label for="password">密碼</label>
+                <label for="password" data-i18n="signup.password">密碼</label>
                 <div class="input-wrapper">
-                    <input type="password" id="password" name="password" required placeholder="請輸入密碼">
+                    <input type="password" id="password" name="password" required data-i18n="signup.password_placeholder" placeholder="請輸入密碼">
                     <span class="validation-icon" id="passwordIcon"></span>
                 </div>
                 <div class="requirement-list">
-                    <div class="requirement-item" id="passwordLength">✓ 至少 6 個字符</div>
-                    <div class="requirement-item" id="passwordUppercase">✓ 包含大寫字母</div>
-                    <div class="requirement-item" id="passwordLowercase">✓ 包含小寫字母</div>
-                    <div class="requirement-item" id="passwordNumber">✓ 包含數字</div>
+                    <div class="requirement-item" id="passwordLength" data-i18n="signup.password_length">至少 6 個字符</div>
+                    <div class="requirement-item" id="passwordUppercase" data-i18n="signup.password_uppercase">包含大寫字母</div>
+                    <div class="requirement-item" id="passwordLowercase" data-i18n="signup.password_lowercase">包含小寫字母</div>
+                    <div class="requirement-item" id="passwordNumber" data-i18n="signup.password_number">包含數字</div>
                 </div>
             </div>
 
             <div class="form-group">
-                <label for="confirmPassword">確認密碼</label>
+                <label for="confirmPassword" data-i18n="signup.confirm_password">確認密碼</label>
                 <div class="input-wrapper">
-                    <input type="password" id="confirmPassword" name="confirmPassword" required placeholder="請再次輸入密碼">
+                    <input type="password" id="confirmPassword" name="confirmPassword" required data-i18n="signup.confirm_password_placeholder" placeholder="請再次輸入密碼">
                     <span class="validation-icon" id="confirmPasswordIcon"></span>
                 </div>
                 <div class="validation-message" id="confirmPasswordMessage"></div>
             </div>
 
-            <button type="submit" class="btn-primary">✨ 註冊</button>
+            <button type="submit" class="btn-primary" data-i18n="signup.button">✨ 註冊</button>
         </form>
 
-        <div class="divider">或</div>
+        <div class="divider" data-i18n="signup.or">或</div>
 
         <div class="link-text">
-            已有帳號？ <a href="login.html">立即登入</a>
+            <span data-i18n="signup.have_account">已有帳號？</span> <a href="login.html" data-i18n="signup.login_link">立即登入</a>
         </div>
 
         <div class="link-text" style="margin-top: 15px;">
-            <a href="../index.html">← 返回主頁</a>
+            <a href="../index.html" data-i18n="common.back_home">← 返回主頁</a>
         </div>
     </div>
 
+    <script src="../src/i18n.js"></script>
     <script src="../src/auth.js"></script>
     <script>
-        // 實時驗證
         const usernameInput = document.getElementById('username');
         const passwordInput = document.getElementById('password');
         const confirmPasswordInput = document.getElementById('confirmPassword');
         
-        // 驗證用戶名
+        function updateRequirementTexts() {
+            const lang = window.i18n ? window.i18n.getCurrentLanguage() : 'zh';
+            document.getElementById('usernameLength').textContent = window.i18n ? window.i18n.t('signup.username_length') : '至少 3 個字符';
+            document.getElementById('usernameFormat').textContent = window.i18n ? window.i18n.t('signup.username_format') : '只能包含字母、數字和下劃線';
+            document.getElementById('passwordLength').textContent = window.i18n ? window.i18n.t('signup.password_length') : '至少 6 個字符';
+            document.getElementById('passwordUppercase').textContent = window.i18n ? window.i18n.t('signup.password_uppercase') : '包含大寫字母';
+            document.getElementById('passwordLowercase').textContent = window.i18n ? window.i18n.t('signup.password_lowercase') : '包含小寫字母';
+            document.getElementById('passwordNumber').textContent = window.i18n ? window.i18n.t('signup.password_number') : '包含數字';
+        }
+        
         function validateUsername() {
             const username = usernameInput.value;
             const icon = document.getElementById('usernameIcon');
@@ -264,7 +299,6 @@
             return isValid;
         }
         
-        // 驗證密碼
         function validatePassword() {
             const password = passwordInput.value;
             const icon = document.getElementById('passwordIcon');
@@ -294,7 +328,6 @@
             icon.className = 'validation-icon ' + (isValid ? 'valid' : 'invalid');
             passwordInput.className = isValid ? 'valid' : 'invalid';
             
-            // 同時驗證確認密碼
             if (confirmPasswordInput.value !== '') {
                 validateConfirmPassword();
             }
@@ -302,7 +335,6 @@
             return isValid;
         }
         
-        // 驗證確認密碼
         function validateConfirmPassword() {
             const password = passwordInput.value;
             const confirmPassword = confirmPasswordInput.value;
@@ -320,13 +352,15 @@
             icon.textContent = isValid ? '✓' : '✗';
             icon.className = 'validation-icon ' + (isValid ? 'valid' : 'invalid');
             confirmPasswordInput.className = isValid ? 'valid' : 'invalid';
-            message.textContent = isValid ? '密碼一致' : '密碼不一致';
+            
+            const matchText = window.i18n ? window.i18n.t('signup.password_match') : '密碼一致';
+            const mismatchText = window.i18n ? window.i18n.t('signup.password_mismatch') : '密碼不一致';
+            message.textContent = isValid ? matchText : mismatchText;
             message.className = 'validation-message show ' + (isValid ? 'valid' : 'invalid');
             
             return isValid;
         }
         
-        // 添加事件監聽器
         usernameInput.addEventListener('input', validateUsername);
         passwordInput.addEventListener('input', validatePassword);
         confirmPasswordInput.addEventListener('input', validateConfirmPassword);
@@ -343,13 +377,13 @@
             errorMsg.style.display = 'none';
             successMsg.style.display = 'none';
             
-            // 驗證所有欄位
             const isUsernameValid = validateUsername();
             const isPasswordValid = validatePassword();
             const isConfirmPasswordValid = validateConfirmPassword();
             
             if (!isUsernameValid || !isPasswordValid || !isConfirmPasswordValid) {
-                errorMsg.textContent = '請確保所有欄位都符合要求';
+                const errorText = window.i18n ? window.i18n.t('signup.error_fields') : '請確保所有欄位都符合要求';
+                errorMsg.textContent = errorText;
                 errorMsg.style.display = 'block';
                 return;
             }
@@ -357,16 +391,32 @@
             const result = signUp(username, password);
             
             if (result.success) {
-                successMsg.textContent = result.message + ' 正在跳轉到登入頁面...';
+                const successText = window.i18n ? window.i18n.t('signup.success') : '註冊成功！正在跳轉到登入頁面...';
+                successMsg.textContent = successText;
                 successMsg.style.display = 'block';
                 setTimeout(() => {
                     window.location.href = 'login.html';
                 }, 1500);
             } else {
-                errorMsg.textContent = result.message;
+                const errorText = window.i18n ? window.i18n.t('signup.error_username_exists') : '用戶名已存在';
+                errorMsg.textContent = errorText;
                 errorMsg.style.display = 'block';
             }
         }
+        
+        window.addEventListener('DOMContentLoaded', () => {
+            if (window.i18n) {
+                window.i18n.initI18n();
+                updateRequirementTexts();
+                
+                window.addEventListener('languageChanged', () => {
+                    updateRequirementTexts();
+                    validateUsername();
+                    validatePassword();
+                    validateConfirmPassword();
+                });
+            }
+        });
     </script>
 </body>
 </html>
