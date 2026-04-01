@@ -249,7 +249,7 @@ def generate_rejection_response(lang, reason):
 def extract_location_phrases(user_msg):
     """
     輕量級地點片語提取（偏向「寧缺毋濫」）
-    例：我現在在香港恆生大學，推薦附近行山路線 -> 香港恆生大學
+    例：我現在在香港恒生大學，推薦附近行山路線 -> 香港恒生大學
     """
     import re
 
@@ -257,7 +257,7 @@ def extract_location_phrases(user_msg):
     candidates = []
 
     # 1) 常見句型（不使用 look-behind）
-    # 我現在在香港恆生大學附近日...
+    # 我現在在香港恒生大學附近日...
     m = re.search(r'我(?:而家|現在)?在([^\s，。！？,.]{2,20}?)(?:附近|一帶)?', text)
     if m:
         loc = m.group(1).strip()
@@ -367,8 +367,8 @@ def ai_extract_locations(user_msg):
             "忽略動作詞（例如：推薦、行山、路線、附近）、形容詞和普通名詞。\n"
             "使用 JSON 格式回覆，鍵為 locations，值為字串陣列。\n"
             "例如：\n"
-            "輸入：我現在在香港恆生大學，推薦附近行山路線\n"
-            "輸出：{\"locations\": [\"香港恆生大學\"]}\n\n"
+            "輸入：我現在在香港恒生大學，推薦附近行山路線\n"
+            "輸出：{\"locations\": [\"香港恒生大學\"]}\n\n"
             f"現在的輸入：{user_msg}\n"
             "請只輸出 JSON，不要加任何解釋。"
         )
