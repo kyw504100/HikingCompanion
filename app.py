@@ -18,6 +18,7 @@ import requests
 import geocode
 from datetime import datetime
 import uuid
+import random
 
 # Remove conflicting SSL env vars
 keys_to_remove = ['REQUESTS_CA_BUNDLE', 'CURL_CA_BUNDLE', 'SSL_CERT_FILE']
@@ -30,7 +31,7 @@ CORS(app)
 
 # ========== CONFIG ==========
 DB_CONFIG = {
-    'dbname': 'hiking_trails',
+    'dbname': 'trails',
     'user': 'postgres',
     'password': '1234',
     'host': 'localhost',
@@ -51,12 +52,8 @@ if not os.path.exists(EVAL_LOG_DIR):
 EVAL_LOG_FILE = os.path.join(EVAL_LOG_DIR, f'queries_{datetime.now().strftime("%Y%m%d")}.jsonl')
 
 def log_query_evaluation(user_msg, response, trails, location_extracted, filters, 
-                          vector_ids, execution_time_ms, error=None, session_id=None):
-    """
-    Log query and response for evaluation purposes
-    Only logs valid queries (not rejected ones)
-    """
-    # 如果是被拒絕的查詢，不記錄到 evaluation log
+                          vector_ids, execution_time_ms, error=None, session_id=None, intent=None):
+    """Log query and response for evaluation purposes"""
     if response.get("rejected", False):
         print(f"[{session_id}] Skipping logging for rejected query")
         return session_id
@@ -67,6 +64,7 @@ def log_query_evaluation(user_msg, response, trails, location_extracted, filters
     log_entry = {
         "timestamp": datetime.now().isoformat(),
         "session_id": session_id,
+        "intent": intent,
         "query": {
             "message": user_msg,
             "language": detect_language(user_msg),
@@ -89,7 +87,6 @@ def log_query_evaluation(user_msg, response, trails, location_extracted, filters
     if error:
         log_entry["error"] = str(error)
     
-    # Write to JSONL file (one JSON object per line)
     with open(EVAL_LOG_FILE, 'a', encoding='utf-8') as f:
         f.write(json.dumps(log_entry, ensure_ascii=False) + '\n')
     
@@ -131,6 +128,48 @@ DISTRICT_KEYWORDS = {
     '屯門': ['屯門', '青山', '藍地'],
 }
 
+# ========== 意圖分類關鍵詞 ==========
+
+# 路線推薦關鍵詞（觸發卡片模式）
+TRAIL_RECOMMENDATION_KEYWORDS = [
+    '推薦', '介紹', '路線', '行山徑', '行山路線', '郊遊徑', '家樂徑',
+    '新手', '初學者', '入門', '簡單', '輕鬆', '挑戰', '困難', '高難度',
+    '風景', '海景', '山景', '日落', '觀景',
+    '附近', '最近', '起點', '終點', '交通', '長度', '時長', '難度',
+    'recommend', 'trail', 'hiking', 'route', 'path', 'beginner', 
+    'easy', 'challenging', 'difficult', 'scenic', 'view', 'near', 
+    'nearby', 'transport', 'length', 'duration', 'difficulty'
+]
+
+# 一般行山問題關鍵詞（不觸發卡片）
+GENERAL_HIKING_KEYWORDS = [
+    '什麼', '什麼是', '歷史', '由來', '背景', '資訊', '資料',
+    '天氣', '裝備', '穿著', '鞋', '衣服', '水', '食物', '補給',
+    '安全', '注意', '危險', '求救', '緊急', '意外', '受傷',
+    '野生動物', '野豬', '猴子', '蛇', '蚊', '昆蟲',
+    '時間', '開放', '關閉', '封路', '維修',
+    '適合', '季節', '春天', '夏天', '秋天', '冬天', '雨天', '晴天',
+    'what', 'how', 'why', 'when', 'where', 'info', 'information',
+    'history', 'background', 'weather', 'gear', 'equipment', 'shoes',
+    'water', 'food', 'safety', 'danger', 'emergency', 'animal',
+    'wild boar', 'monkey', 'snake', 'time', 'open', 'close', 'season'
+]
+
+# 香港主要行山徑名稱（用於識別具體路線查詢）
+KNOWN_TRAILS = [
+    '麥理浩徑', '衛奕信徑', '鳳凰徑', '港島徑',
+    '龍脊', '獅子山', '大帽山', '飛鵝山', '太平山', '鳳凰山',
+    '城門水塘', '大潭水塘', '萬宜水庫', '東壩',
+    '麥理浩徑第一段', '麥理浩徑第二段', '麥理浩徑第三段', '麥理浩徑第四段',
+    '麥理浩徑第五段', '麥理浩徑第六段', '麥理浩徑第七段', '麥理浩徑第八段',
+    '麥理浩徑第九段', '麥理浩徑第十段',
+    '衛奕信徑第一段', '衛奕信徑第二段', '衛奕信徑第三段', '衛奕信徑第四段',
+    '衛奕信徑第五段', '衛奕信徑第六段', '衛奕信徑第七段', '衛奕信徑第八段',
+    '衛奕信徑第九段', '衛奕信徑第十段',
+    'macLehose trail', 'wilson trail', 'dragon\'s back', 'lion rock',
+    'tai mo shan', 'victoria peak', 'lantau peak'
+]
+
 def detect_language(text):
     """Simple language detection"""
     if not text:
@@ -143,6 +182,97 @@ def detect_language(text):
     if ascii_count / total_chars > 0.6:
         return 'en'
     return 'zh'
+
+def classify_intent(user_msg):
+    """
+    分類用戶意圖
+    返回: 'recommendation' (路線推薦), 'general' (一般行山問題), 'specific_trail' (具體路線查詢)
+    """
+    msg_lower = user_msg.lower()
+    
+    # 先檢查是否為具體路線查詢（用戶指名道姓問某條路線）
+    for trail in KNOWN_TRAILS:
+        if trail.lower() in msg_lower:
+            # 如果同時包含「推薦」等關鍵詞，優先作為推薦請求
+            if any(kw in msg_lower for kw in ['推薦', 'recommend']):
+                return 'recommendation'
+            return 'specific_trail'
+    
+    # 檢查是否為路線推薦請求
+    for keyword in TRAIL_RECOMMENDATION_KEYWORDS:
+        if keyword in msg_lower:
+            return 'recommendation'
+    
+    # 檢查是否為一般行山問題
+    for keyword in GENERAL_HIKING_KEYWORDS:
+        if keyword in msg_lower:
+            return 'general'
+    
+    # 如果包含行山相關字眼但無法分類，默認為一般問題
+    if any(w in msg_lower for w in ['行山', '遠足', 'hiking', '山', '郊野']):
+        return 'general'
+    
+    return 'general'
+
+def determine_recommendation_count(user_msg, available_count):
+    """
+    根據用戶需求判斷應該返回幾條路線
+    返回: 推薦數量 (1, 2, 3)
+    """
+    msg_lower = user_msg.lower()
+    
+    # 如果可用路線少於3條，返回所有可用路線
+    if available_count < 3:
+        print(f"[Count] 可用路線只有 {available_count} 條，返回全部")
+        return available_count
+    
+    # 用戶指定數量
+    if any(w in msg_lower for w in ['一條', '1條', '一條路線', 'one trail', '1 trail', '最', '最好', '最佳']):
+        print("[Count] 用戶要求最佳/單條推薦，返回 1 條")
+        return 1
+    if any(w in msg_lower for w in ['兩條', '2條', '兩條路線', 'two trails', '2 trails']):
+        print("[Count] 用戶指定返回 2 條路線")
+        return 2
+    if any(w in msg_lower for w in ['三條', '3條', '三條路線', 'three trails', '3 trails']):
+        print("[Count] 用戶指定返回 3 條路線")
+        return 3
+    
+    # 附近路線 - 返回較少數量
+    if any(w in msg_lower for w in ['附近', '最近', 'near', 'nearby', 'closest']):
+        print("[Count] 用戶要求附近路線，返回 2 條")
+        return 2
+    
+    # 特定地區 - 返回適中數量
+    for district in DISTRICT_KEYWORDS.keys():
+        if district in msg_lower:
+            print(f"[Count] 用戶指定地區 {district}，返回 2 條")
+            return 2
+    
+    # 默認返回 3 條
+    print("[Count] 默認返回 3 條路線")
+    return 3
+
+def extract_specific_trail_names(user_msg):
+    """提取用戶指定的具體路線名稱"""
+    msg_lower = user_msg.lower()
+    specific_trails = []
+    
+    for trail in KNOWN_TRAILS:
+        if trail.lower() in msg_lower:
+            specific_trails.append(trail)
+    
+    return specific_trails
+
+def extract_district_mention(user_msg):
+    """提取用戶提到的地區"""
+    msg_lower = user_msg.lower()
+    for district in DISTRICT_KEYWORDS.keys():
+        if district.lower() in msg_lower:
+            return district
+        for keyword in DISTRICT_KEYWORDS[district]:
+            if keyword.lower() in msg_lower:
+                return district
+    return None
 
 def is_hiking_related(user_msg):
     """
@@ -162,7 +292,7 @@ def is_hiking_related(user_msg):
         '推薦', 'recommend', '介紹', '介紹路線',
         '獅子山', '大帽山', '龍脊', '鳳凰山', '麥理浩', '衛奕信',
         '港島徑', '鳳凰徑', '大嶼山', '西貢', '荃灣', '沙田', '屯門', '元朗',
-        '郊野公園', 'country park', '水塘', '水庫', 'reservoir','輪椅徑','wheel chair trails'
+        '郊野公園', 'country park', '水塘', '水庫', 'reservoir', '輪椅徑', 'wheel chair trails'
     ]
     
     # 明顯不相關的關鍵詞（負面關鍵詞）
@@ -170,17 +300,14 @@ def is_hiking_related(user_msg):
         '股票', '投資', '理財', 'stocks', 'investment', '基金', 'fund',
         '餐廳', '美食', '食評', 'restaurant', 'food', 'cafe', '咖啡',
         '電影', '電視', 'movie', 'tv', 'film', '劇集',
-        '天氣', 'weather', '天文台', '下雨', '溫度',
         '政治', '選舉', 'election', 'politics', '政府', '立法會',
         '科技', '手機', '電腦', 'tech', 'phone', 'computer', '程式',
-        '旅遊', '旅行', '酒店', 'travel', 'hotel', 'tourism', '機票',
         '購物', 'shopping', '商店', '商場', '百貨',
         '教育', '學校', '大學', 'education', 'school', '課程',
         '醫療', '醫生', '醫院', 'medical', 'doctor', '診所',
         '音樂', '歌曲', 'music', 'song', '演唱會',
         '遊戲', '打機', 'game', 'gaming', '電競',
         '寵物', '動物', 'pet', 'animal', '貓', '狗',
-        '運動', '健身', 'sports', 'fitness', 'gym', '籃球', '足球',
         '求職', '工作', 'job', 'career', 'work', '招聘',
         '汽車', '車', 'car', '買車', '賣車',
         '法律', '律師', 'law', 'legal',
@@ -188,86 +315,204 @@ def is_hiking_related(user_msg):
         '結婚', '婚禮', 'wedding', '婚紗'
     ]
     
-    # 特殊：如果只提到交通但沒有行山相關
-    transport_only = ['巴士', '地鐵', '小巴', '交通路線', '點去', '點樣去']
-    has_transport_only = any(kw in msg_lower for kw in transport_only)
     has_hiking = any(kw in msg_lower for kw in hiking_keywords)
-    
-    # 如果只有交通相關，沒有行山相關，可能不相關
-    if has_transport_only and not has_hiking:
-        return False, "問題只提到交通，但與行山路線無關"
     
     # 檢查是否包含明顯不相關的關鍵詞
     for kw in irrelevant_keywords:
         if kw in msg_lower:
-            # 如果同時也有行山關鍵詞，可能是誤判
             if has_hiking:
                 continue
             return False, f"問題與行山無關（涉及 {kw}）"
     
-    # 檢查是否包含行山相關關鍵詞
     if has_hiking:
         return True, "與行山相關"
     
-    # 如果問題很短（少於3個字），可能需要進一步判斷
     if len(user_msg.strip()) < 3:
         return False, "問題太模糊，無法確定是否與行山相關"
     
-    # 默認情況：如果沒有明顯的行山關鍵詞，判斷為不相關
     return False, "問題與行山路線推薦無關"
 
 def generate_rejection_response(lang, reason):
-    """
-    生成拒絕回答的回應
-    """
+    """生成拒絕回答的回應"""
     if lang == 'en':
-        responses = {
-            'default': "I'm a hiking trail recommendation assistant. I can only help you find hiking trails in Hong Kong. Please ask me about trail recommendations, difficulty levels, transportation, or scenic views.",
-            'transport_only': "I notice you're asking about transportation. While I can provide transportation information for hiking trails, I'm specifically designed to recommend hiking routes. Please ask about hiking trails in Hong Kong, such as 'Recommend easy hiking trails in Sai Kung' or 'What are the best trails with scenic views?'",
-            'irrelevant': "I'm sorry, but I'm designed to help with hiking trail recommendations only. I can't answer questions about other topics. Please ask me about Hong Kong hiking trails! For example: 'Recommend beginner-friendly trails in Hong Kong' or 'What are the most scenic hiking routes?'",
-            'too_vague': "I'm not sure what you're asking about. I'm a hiking trail assistant - I can recommend hiking trails in Hong Kong, provide difficulty levels, transportation info, and scenic views. How can I help you with hiking today? For example: 'Show me trails in Tai Po' or 'What are easy trails for beginners?'"
-        }
+        return (
+            "I'm a Hong Kong hiking assistant focused on helping you discover trails, "
+            "learn about hiking safety, and explore Hong Kong's beautiful countryside. "
+            "I can't answer questions about other topics. Feel free to ask me about hiking trails, "
+            "gear suggestions, or outdoor safety!"
+        )
     else:
-        responses = {
-            'default': "我是行山路線推薦助手，只能幫你推薦香港的行山路線。請詢問關於路線推薦、難度、交通、風景等相關問題。例如：'推薦西貢的初學路線' 或 '有什麼風景好的行山路線？'",
-            'transport_only': "我注意到你在詢問交通資訊。雖然我可以提供行山路線的交通資料，但我是專門推薦行山路線的助手。請詢問香港的行山路線推薦，例如：'西貢有什麼行山路線？' 或 '推薦大嶼山的行山徑'",
-            'irrelevant': "抱歉，我是專門推薦行山路線的助手，無法回答其他領域的問題。請詢問香港的行山路線！例如：'有什麼適合新手的行山路線？' 或 '大帽山行山難度高嗎？'",
-            'too_vague': "我不太確定你在問什麼。我是行山路線助手，可以推薦香港的行山路線、提供難度等級、交通資訊和風景特色。今天有什麼行山路線可以幫你推薦嗎？例如：'荃灣附近有什麼行山路線？' 或 '推薦有海景的行山徑'"
-        }
-    
-    # 根據原因選擇合適的回應
-    if '交通' in reason or 'transport' in reason:
-        return responses['transport_only']
-    elif '模糊' in reason or 'vague' in reason:
-        return responses['too_vague']
-    elif '無關' in reason or 'irrelevant' in reason:
-        return responses['irrelevant']
-    else:
-        return responses['default']
+        return (
+            "我是專注於香港行山的智能助手，主要幫你探索行山路線、了解行山安全、"
+            "以及探索香港美麗的郊野。我無法回答其他領域的問題。"
+            "你可以問我關於行山路線、裝備建議或戶外安全的問題！"
+        )
 
-# ========= Rule-based 地點提取（寧缺毋濫） =========
+def create_general_response_prompt(user_msg, lang):
+    """創建一般行山問題的 system prompt"""
+    if lang == 'en':
+        return {
+            'system': (
+                "You are a professional Hong Kong hiking assistant. "
+                "Your expertise covers Hong Kong hiking trails, country parks, outdoor safety, "
+                "gear suggestions, weather considerations, and trail information.\n\n"
+                "Rules:\n"
+                "1. Only answer questions related to Hong Kong hiking and outdoor activities.\n"
+                "2. For general hiking questions, provide helpful, concise answers.\n"
+                "3. If you don't know the answer, be honest and suggest the user ask about specific trails.\n"
+                "4. Keep responses friendly and helpful.\n"
+                "5. DO NOT use the trail recommendation format with cards for general questions."
+            ),
+            'user': f"User question: {user_msg}"
+        }
+    else:
+        return {
+            'system': (
+                "你是專業的香港行山智能助手。\n"
+                "你的專業領域涵蓋香港行山路線、郊野公園、戶外安全、裝備建議、天氣考慮和路線資訊。\n\n"
+                "規則：\n"
+                "1. 只回答與香港行山、戶外活動相關的問題。\n"
+                "2. 對於一般的行山問題，提供有幫助、簡潔的答案。\n"
+                "3. 如果你不知道答案，請誠實告知，並建議用戶詢問具體路線。\n"
+                "4. 保持回答友善有幫助。\n"
+                "5. 對於一般問題，不要使用路線推薦的卡片格式。"
+            ),
+            'user': f"用戶問題：{user_msg}"
+        }
+
+def create_specific_trail_prompt(trail_info, user_msg, lang):
+    """創建具體路線查詢的 prompt"""
+    if lang == 'en':
+        return {
+            'system': (
+                "You are a Hong Kong hiking expert. Provide detailed information about the trail below."
+            ),
+            'user': (
+                f"User asked about: {user_msg}\n\n"
+                f"Trail details:\n"
+                f"Name: {trail_info.get('name', 'Unknown')}\n"
+                f"Difficulty: {trail_info.get('difficulty', 'Unknown')}\n"
+                f"Length: {trail_info.get('length', 'Unknown')}\n"
+                f"Transport: {trail_info.get('transport', 'Unknown')}\n"
+                f"Features: {trail_info.get('features', 'No description')}\n\n"
+                f"Please provide a helpful and detailed response about this trail."
+            )
+        }
+    else:
+        return {
+            'system': (
+                "你是香港行山專家。請詳細介紹下面的路線。"
+            ),
+            'user': (
+                f"用戶查詢: {user_msg}\n\n"
+                f"路線詳情:\n"
+                f"名稱: {trail_info.get('name', '未知')}\n"
+                f"難度: {trail_info.get('difficulty', '未知')}\n"
+                f"長度: {trail_info.get('length', '未知')}\n"
+                f"交通: {trail_info.get('transport', '未知')}\n"
+                f"特色: {trail_info.get('features', '暫無描述')}\n\n"
+                f"請提供關於這條路線的有幫助且詳細的回應。"
+            )
+        }
+
+def create_recommendation_prompt(formatted_trails, user_msg, lang):
+    """創建路線推薦的 prompt"""
+    context_str = ""
+    for i, t in enumerate(formatted_trails, 1):
+        if lang == 'en':
+            context_str += (
+                f"Trail {i}: {t['name']}\n"
+                f"- Difficulty: {t['difficulty']}\n"
+                f"- Length: {t['length']}\n"
+                f"- Transport: {t['transport']}\n"
+                f"- Features: {t['features']}\n"
+                "----------------\n"
+            )
+        else:
+            context_str += (
+                f"路線{i}: {t['name']}\n"
+                f"- 難度: {t['difficulty']}\n"
+                f"- 長度: {t['length']}\n"
+                f"- 交通: {t['transport']}\n"
+                f"- 特色: {t['features']}\n"
+                "----------------\n"
+            )
+    
+    if len(formatted_trails) == 1:
+        if lang == 'en':
+            rag_prompt = (
+                "You are a professional Hong Kong hiking trail recommender. "
+                "The user is asking for a specific trail recommendation. "
+                "Provide detailed information about the recommended trail below. "
+                "Highlight its key features and why it's suitable for the user's request."
+            )
+        else:
+            rag_prompt = (
+                "你是專業的香港行山路線推薦員。用戶正在尋求特定的路線推薦。"
+                "請詳細介紹下面推薦的這條路線，強調它的主要特色和為什麼適合用戶的需求。"
+            )
+    else:
+        if lang == 'en':
+            rag_prompt = (
+                "You are a professional Hong Kong hiking trail recommender. "
+                "Recommend trails based on【Real Data】below. Rules: Cite specific details. "
+                "If features missing, infer from trail name/region. Use friendly English."
+            )
+        else:
+            rag_prompt = (
+                "你是專業的香港行山路線推薦員。請根據【真實數據】推薦路線。"
+                "規則：必須引用具體資訊。如特色欄位空白，請根據路線名稱和地區推測。用親切繁體中文回答。"
+            )
+    
+    user_prompt = f"User question: {user_msg}\n\n【Real Data】:\n{context_str}" if lang == 'en' else f"用戶問題：{user_msg}\n\n【真實數據】:\n{context_str}"
+    
+    return rag_prompt, user_prompt
+
+def call_deepseek_api(messages, max_tokens=1000, temperature=0.7):
+    """調用 DeepSeek API 的通用函數"""
+    try:
+        response = requests.post(
+            'https://api.deepseek.com/chat/completions',
+            headers={
+                'Content-Type': 'application/json',
+                'Authorization': f'Bearer {API_KEY}'
+            },
+            json={
+                'model': 'deepseek-chat',
+                'messages': messages,
+                'temperature': temperature,
+                'max_tokens': max_tokens
+            },
+            timeout=60
+        )
+        
+        if response.status_code == 200:
+            return response.json().get('choices', [{}])[0].get('message', {}).get('content', '')
+        else:
+            print(f"DeepSeek API error: {response.status_code}")
+            return None
+            
+    except Exception as e:
+        print(f"DeepSeek API call failed: {e}")
+        return None
+
+# ========= 原有的輔助函數（保留） =========
+
 def extract_location_phrases(user_msg):
-    """
-    輕量級地點片語提取（偏向「寧缺毋濫」）
-    例：我現在在香港恒生大學，推薦附近行山路線 -> 香港恒生大學
-    """
+    """輕量級地點片語提取"""
     import re
 
     text = (user_msg or "").strip()
     candidates = []
 
-    # 1) 常見句型（不使用 look-behind）
-    # 我現在在香港恒生大學附近日...
     m = re.search(r'我(?:而家|現在)?在([^\s，。！？,.]{2,20}?)(?:附近|一帶)?', text)
     if m:
         loc = m.group(1).strip()
         if loc:
             candidates.append(loc)
 
-    # 在荃灣附近行山...
     for m in re.finditer(r'在([^\s，。！？,.]{2,20}?)(?:附近|一帶)', text):
         loc = m.group(1).strip()
-        # 嘗試排除「推薦在X附近」「建議在X附近」這類
         prefix_idx = m.start()
         prefix = text[max(0, prefix_idx-2):prefix_idx]
         if prefix in ['推薦', '建議']:
@@ -275,25 +520,21 @@ def extract_location_phrases(user_msg):
         if loc and loc not in candidates:
             candidates.append(loc)
 
-    # 由大埔墟出發 / 從沙田站出發
     for m in re.finditer(r'(?:由|從)([^\s，。！？,.]{2,15}?)(?:出發|開始|起步)', text):
         loc = m.group(1).strip()
         if loc and loc not in candidates:
             candidates.append(loc)
 
-    # 去西貢行山
     for m in re.finditer(r'去([^\s，。！？,.]{2,15}?)(?:行山|遠足|hiking)', text):
         loc = m.group(1).strip()
         if loc and loc not in candidates:
             candidates.append(loc)
 
-    # 荃灣附近的行山路線
     for m in re.finditer(r'([^\s，。！？,.]{2,15}?)(?:附近的?行山|附近的?路線|一帶的?路線)', text):
         loc = m.group(1).strip()
         if loc and loc not in candidates:
             candidates.append(loc)
 
-    # 2) 地點後綴
     suffixes = [
         '大學', '學院', '學校', '中學', '小學',
         '公園', '遊樂場', '球場', '泳池',
@@ -311,7 +552,6 @@ def extract_location_phrases(user_msg):
             if loc and loc not in candidates:
                 candidates.append(loc)
 
-    # 3) 英文 near / in ... area / at ... station
     en_patterns = [
         r'(?i)near\s+([A-Za-z0-9\s]{3,40})',
         r'(?i)around\s+([A-Za-z0-9\s]{3,40})',
@@ -324,7 +564,6 @@ def extract_location_phrases(user_msg):
             if loc and loc not in candidates:
                 candidates.append(loc)
 
-    # 4) 清洗
     stop_words = ['推薦', '附近行山路', '附近行山', '附近路線', '行山路線', '行山', '路線', '推薦附近']
 
     clean_locations = []
@@ -334,7 +573,6 @@ def extract_location_phrases(user_msg):
         if loc in stop_words:
             continue
 
-        # 去掉前綴
         for sw in ['推薦', '想去', '想喺', '想在', '請問', '建議']:
             if loc.startswith(sw) and len(loc) > len(sw) + 1:
                 loc = loc[len(sw):].strip()
@@ -342,34 +580,25 @@ def extract_location_phrases(user_msg):
         if loc.startswith('在') and len(loc) > 2:
             loc = loc[1:].strip()
 
-        # 去掉「我在」「我現在在」等
         loc = loc.replace('我現在在', '').replace('我而家在', '').replace('我在', '').strip()
 
         if loc and loc not in clean_locations:
             clean_locations.append(loc)
 
     result = '、'.join(clean_locations)
-    print(f"[LocationExtractor] input    : {user_msg}")
-    print(f"[LocationExtractor] raw      : {candidates}")
+    print(f"[LocationExtractor] input: {user_msg}")
     print(f"[LocationExtractor] extracted: {result if result else '（無）'}")
     return result
 
-# ========= 用 DeepSeek AI 做地點實體抽取 =========
 def ai_extract_locations(user_msg):
-    """
-    用 DeepSeek 做地點實體抽取，輸出 list[str]。
-    若 API 或 JSON 有問題則回傳空 list。
-    """
+    """用 DeepSeek 做地點實體抽取"""
     try:
         prompt = (
             "你是一個專門抽取「地點名稱」的工具。\n"
             "只考慮真實世界中的地點，例如：學校、車站、地鐵站、商場、公園、山、郊野公園、村落、城市、地區。\n"
-            "忽略動作詞（例如：推薦、行山、路線、附近）、形容詞和普通名詞。\n"
+            "忽略動作詞、形容詞和普通名詞。\n"
             "使用 JSON 格式回覆，鍵為 locations，值為字串陣列。\n"
-            "例如：\n"
-            "輸入：我現在在香港恒生大學，推薦附近行山路線\n"
-            "輸出：{\"locations\": [\"香港恒生大學\"]}\n\n"
-            f"現在的輸入：{user_msg}\n"
+            f"輸入：{user_msg}\n"
             "請只輸出 JSON，不要加任何解釋。"
         )
 
@@ -382,10 +611,7 @@ def ai_extract_locations(user_msg):
             json={
                 "model": "deepseek-chat",
                 "messages": [
-                    {
-                        "role": "system",
-                        "content": "你只負責從句子中抽取地點名稱，並用 JSON 回覆。"
-                    },
+                    {"role": "system", "content": "你只負責從句子中抽取地點名稱，並用 JSON 回覆。"},
                     {"role": "user", "content": prompt},
                 ],
                 "response_format": {"type": "json_object"},
@@ -396,7 +622,7 @@ def ai_extract_locations(user_msg):
         )
 
         if resp.status_code != 200:
-            print(f"[AI Location] HTTP error: {resp.status_code} {resp.text}")
+            print(f"[AI Location] HTTP error: {resp.status_code}")
             return []
 
         data = resp.json()
@@ -404,17 +630,12 @@ def ai_extract_locations(user_msg):
         try:
             obj = json.loads(content)
         except Exception as e:
-            print(f"[AI Location] JSON parse error: {e}, content={content}")
+            print(f"[AI Location] JSON parse error: {e}")
             return []
 
         locs = obj.get("locations")
         if isinstance(locs, list):
-            cleaned = []
-            for x in locs:
-                if isinstance(x, str):
-                    x = x.strip()
-                    if x:
-                        cleaned.append(x)
+            cleaned = [x.strip() for x in locs if isinstance(x, str) and x.strip()]
             print(f"[AI Location] extracted: {cleaned}")
             return cleaned
 
@@ -461,13 +682,10 @@ def wkt_to_geojson(wkt_string):
                         continue
 
             if len(coordinates) >= 2:
-                return {
-                    "type": "LineString",
-                    "coordinates": coordinates
-                }
+                return {"type": "LineString", "coordinates": coordinates}
 
     except Exception as e:
-        print(f"WKT 轉換錯誤: {e}, 原始字串前50字: {wkt_str[:50]}")
+        print(f"WKT 轉換錯誤: {e}")
 
     return None
 
@@ -597,7 +815,7 @@ class VectorDBClient:
         if filters.get('district'):
             district_name = filters['district']
             district_keywords = DISTRICT_KEYWORDS.get(district_name, [district_name])
-            print(f"執行地區強過濾：{district_name} (關鍵字: {district_keywords})")
+            print(f"執行地區強過濾：{district_name}")
 
             district_mask = []
             for _, row in candidate_df.iterrows():
@@ -612,7 +830,6 @@ class VectorDBClient:
             print(f"地區過濾後剩餘: {len(candidate_df)} 條路線")
 
             if candidate_df.shape[0] == 0:
-                print("警告：地區過濾後無結果")
                 return []
 
         try:
@@ -657,19 +874,16 @@ class VectorDBClient:
         combined_score = sims + text_boosts + scenic_flags + filter_boosts
 
         if randomize:
-            print("啟用隨機推薦模式...")
             random_noise = np.random.uniform(-0.15, 0.15, size=len(combined_score))
             combined_score = combined_score + random_noise
 
         candidate_df = candidate_df.assign(_score=combined_score)
         candidate_df = candidate_df.sort_values('_score', ascending=False).drop_duplicates(subset=['trail_id'])
 
-        if randomize and len(candidate_df) >= final_k * 3:
-            top_pool = candidate_df.head(min(20, len(candidate_df)))
-            final_results = top_pool.sample(n=min(final_k, len(top_pool)))
-        else:
-            final_results = candidate_df.head(final_k)
+        actual_k = min(final_k, len(candidate_df))
+        final_results = candidate_df.head(actual_k)
 
+        print(f"實際返回 {actual_k} 條路線（共 {len(candidate_df)} 條可選）")
         return final_results['trail_id'].astype(str).tolist()
 
 vector_db = VectorDBClient()
@@ -803,22 +1017,16 @@ def format_trail_for_frontend(row, lang='zh'):
 
         if row.get('geojson') and isinstance(row['geojson'], dict):
             geojson = row['geojson']
-            print(f"✓ 使用資料庫 GeoJSON: {row.get('trail_name_ch')} (座標數: {len(geojson.get('coordinates', []))})")
         elif row.get('geojson_str'):
             try:
                 geojson = json.loads(row['geojson_str'])
-                print(f"✓ 解析 geojson_str: {row.get('trail_name_ch')}")
             except:
                 pass
         elif row.get('geom_wkt_text'):
             geojson = wkt_to_geojson(row['geom_wkt_text'])
-            if geojson:
-                print(f"✓ 從 WKT Text 轉換: {row.get('trail_name_ch')}")
         else:
             wkt_raw = row.get('geom_wkt_wgs84', '')
             geojson = wkt_to_geojson(wkt_raw)
-            if geojson:
-                print(f"✓ 從原始 WKT 轉換: {row.get('trail_name_ch')}")
 
         wkt = row.get('geom_wkt_text') or row.get('geom_wkt_wgs84', '')
 
@@ -882,6 +1090,46 @@ def format_trail_for_frontend(row, lang='zh'):
         print(f"format error: {e}")
         return {}
 
+def search_trails_by_name(trail_names, lang='zh'):
+    """根據路線名稱搜索路線"""
+    trails_data = []
+    conn = get_db_connection()
+    
+    if conn:
+        try:
+            with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                conditions = []
+                params = []
+                for name in trail_names:
+                    conditions.append("trail_name_ch ILIKE %s OR trail_name_en ILIKE %s")
+                    params.extend([f"%{name}%", f"%{name}%"])
+                
+                where_clause = sql.SQL(" OR ").join([sql.SQL(c) for c in conditions])
+                query = sql.SQL(
+                    """SELECT *,
+                    ST_AsText(geom_wkt_wgs84) as geom_wkt_text,
+                    ST_AsGeoJSON(geom_wkt_wgs84) as geojson_str
+                    FROM {} WHERE {}"""
+                ).format(sql.Identifier(TABLE_NAME), where_clause)
+                
+                cur.execute(query, params)
+                rows = cur.fetchall()
+                
+                for row in rows:
+                    if row.get('geojson_str'):
+                        try:
+                            row['geojson'] = json.loads(row['geojson_str'])
+                        except:
+                            pass
+                    trails_data.append(row)
+                    
+        except Exception as e:
+            print(f"Search by name error: {e}")
+        finally:
+            conn.close()
+    
+    return [format_trail_for_frontend(t, lang=lang) for t in trails_data]
+
 @app.route('/api/recommend', methods=['POST'])
 def recommend():
     start_time = datetime.now()
@@ -890,30 +1138,19 @@ def recommend():
     try:
         data = request.json or {}
         user_msg = (data.get('message') or '').strip()
+        print(f"\n{'='*60}")
         print(f"[{session_id}] 收到查詢: {user_msg}")
+        print('='*60)
 
         lang = detect_language(user_msg)
         print(f"[{session_id}] Detected language: {lang}")
         
-        # ========== 意圖識別，判斷是否與行山相關 ==========
+        # ========== 步驟1: 行山相關性檢查 ==========
         is_relevant, relevance_reason = is_hiking_related(user_msg)
-        print(f"[{session_id}] Relevance check: {is_relevant} - {relevance_reason}")
+        print(f"[{session_id}] Relevance: {is_relevant} - {relevance_reason}")
         
         if not is_relevant:
-            # 生成拒絕回應
             rejection_response = generate_rejection_response(lang, relevance_reason)
-            
-            response = {
-                "ai_content": rejection_response,
-                "trails": [],
-                "location_extracted": "",
-                "rejected": True,
-                "reason": relevance_reason
-            }
-            
-            # 不記錄被拒絕的查詢到 evaluation log
-            print(f"[{session_id}] 查詢被拒絕，不記錄到 evaluation log")
-            
             return jsonify({
                 "choices": [{"message": {"content": rejection_response}}],
                 "trails": [],
@@ -922,74 +1159,121 @@ def recommend():
                 "rejected": True
             })
         
-        # ==== 地點抽取：AI-only（regex 只做 debug） ====
-        # 1) 先看 rule-based 的結果，方便你在 console 裡比較
+        # ========== 步驟2: 意圖分類 ==========
+        intent = classify_intent(user_msg)
+        print(f"[{session_id}] Intent: {intent}")
+        
+        # ========== 情況1: 具體路線查詢 ==========
+        if intent == 'specific_trail':
+            print(f"[{session_id}] 處理具體路線查詢")
+            specific_trails = extract_specific_trail_names(user_msg)
+            print(f"[{session_id}] 找到路線: {specific_trails}")
+            
+            formatted_trails = search_trails_by_name(specific_trails, lang)
+            
+            if not formatted_trails:
+                if lang == 'en':
+                    no_result = f"Sorry, I couldn't find information about '{', '.join(specific_trails)}'. Please check the trail name and try again."
+                else:
+                    no_result = f"抱歉，我找不到關於「{', '.join(specific_trails)}」的資訊。請檢查路線名稱後再試。"
+                
+                execution_time = (datetime.now() - start_time).total_seconds() * 1000
+                log_query_evaluation(user_msg, {"ai_content": no_result, "rejected": False}, [], "", {}, [], execution_time, None, session_id, intent)
+                
+                return jsonify({
+                    "choices": [{"message": {"content": no_result}}],
+                    "trails": [],
+                    "session_id": session_id
+                })
+            
+            # 為每條路線生成詳細回應
+            ai_content_parts = []
+            for trail in formatted_trails:
+                prompt_data = create_specific_trail_prompt(trail, user_msg, lang)
+                messages = [
+                    {'role': 'system', 'content': prompt_data['system']},
+                    {'role': 'user', 'content': prompt_data['user']}
+                ]
+                trail_response = call_deepseek_api(messages, max_tokens=500, temperature=0.7)
+                if trail_response:
+                    ai_content_parts.append(trail_response)
+            
+            ai_content = "\n\n".join(ai_content_parts) if ai_content_parts else (
+                "Here's the information about the trail(s) you asked about." if lang == 'en' else "以下是您詢問的路線資訊："
+            )
+            
+            execution_time = (datetime.now() - start_time).total_seconds() * 1000
+            log_query_evaluation(user_msg, {"ai_content": ai_content, "rejected": False}, formatted_trails, "", {}, [], execution_time, None, session_id, intent)
+            
+            return jsonify({
+                "choices": [{"message": {"content": ai_content}}],
+                "trails": formatted_trails,
+                "session_id": session_id,
+                "intent": intent
+            })
+        
+        # ========== 情況2: 一般行山問題 ==========
+        if intent == 'general':
+            print(f"[{session_id}] 處理一般行山問題")
+            
+            prompt_data = create_general_response_prompt(user_msg, lang)
+            messages = [
+                {'role': 'system', 'content': prompt_data['system']},
+                {'role': 'user', 'content': prompt_data['user']}
+            ]
+            
+            ai_content = call_deepseek_api(messages, max_tokens=800, temperature=0.7)
+            
+            if not ai_content:
+                ai_content = "I'm having trouble answering right now. Please try again later." if lang == 'en' else "我暫時無法回答這個問題，請稍後再試。"
+            
+            execution_time = (datetime.now() - start_time).total_seconds() * 1000
+            log_query_evaluation(user_msg, {"ai_content": ai_content, "rejected": False}, [], "", {}, [], execution_time, None, session_id, intent)
+            
+            return jsonify({
+                "choices": [{"message": {"content": ai_content}}],
+                "trails": [],
+                "session_id": session_id,
+                "intent": intent
+            })
+        
+        # ========== 情況3: 路線推薦 ==========
+        print(f"[{session_id}] 處理路線推薦")
+        
+        # 地點抽取
         regex_location_str = extract_location_phrases(user_msg)
         print(f"[DEBUG] Regex 片語: {regex_location_str if regex_location_str else '（無）'}")
-
-        # 2) 真正使用 DeepSeek 的抽取結果
+        
         ai_locations = ai_extract_locations(user_msg)
-        merged_locations = [
-            x.strip() for x in ai_locations
-            if isinstance(x, str) and x.strip()
-        ]
+        merged_locations = [x.strip() for x in ai_locations if isinstance(x, str) and x.strip()]
         extracted_location = '、'.join(merged_locations)
-        print(f"[{session_id}] 提取到的地點片語 (AI-only): {extracted_location if extracted_location else '（無）'}")
-
-        if (extracted_location):
-            geocode_result= geocode.geocode_address(extracted_location,GCP_KEY)
-            extracted_coord=(geocode_result['location']['lat'],geocode_result['location']['lng'])
-            
+        print(f"[{session_id}] 提取到的地點: {extracted_location if extracted_location else '（無）'}")
+        
+        # 地理編碼（如果有地點）
+        if extracted_location:
             try:
-                conn=get_db_connection()
-                with conn.cursor(cursor_factory=RealDictCursor) as cur:
-                    cur.execute("SELECT trail_id, geom_wkt_wgs84 FROM hiking_trails")
-                    extracted_rows = cur.fetchall()
-                    location_distance={}
-                    for row in extracted_rows:
-                        current_location=row['trail_id']
-                        current_coordinate_first,current_coordinate_last=geocode.extract_coordinate(row['geom_wkt_wgs84'],current_location)
-                        current_distance_first=geocode.geocode_distance(extracted_coord,current_coordinate_first)
-                        current_distance_last=geocode.geocode_distance(extracted_coord,current_coordinate_last)
-                        if (current_distance_first<current_distance_last):
-                            location_distance[current_location]=current_distance_first
-                        else:
-                            location_distance[current_location]=current_distance_last 
-                    lowest_3_distance = sorted(location_distance.items(), key=lambda x: x[1])[:3]
-                    for id, distance in lowest_3_distance:
-                        print(f"  [Shortest_Distance] • {id} : {distance} m")
+                geocode_result = geocode.geocode_address(extracted_location, GCP_KEY)
+                if geocode_result:
+                    extracted_coord = (geocode_result['location']['lat'], geocode_result['location']['lng'])
             except Exception as e:
-                    print(f"SQL error (可能資料庫沒有 PostGIS 或欄位格式不符): {e}")
-        else:
-            print(f" [Geocode] • No Location Provided, Skipped.")
-
-
-        # ==== 以下維持原本你的查詢邏輯 ====
+                print(f"地理編碼錯誤: {e}")
+        
+        # 查詢邏輯
         query_text, filters = extract_query_info(user_msg)
-        print(f"[{session_id}] Detected filters: {filters}")
-
-        # 只有 user 明確要求「最近」才不隨機
+        print(f"[{session_id}] Filters: {filters}")
+        
         nearest_requested = any(w in user_msg for w in ['最近', '最短', '最近路線', '離我最近', 'nearest', 'closest'])
         randomize_mode = not nearest_requested
-
-        trail_ids = vector_db.search(query_text, filters=filters, top_k=100, final_k=3, randomize=randomize_mode)
-        print(f"[{session_id}] Vector DB 回傳 IDs: {trail_ids}")
-
+        
+        # 先獲取更多候選路線（用於判斷可用數量）
+        candidate_ids = vector_db.search(query_text, filters=filters, top_k=100, final_k=10, randomize=randomize_mode)
+        print(f"[{session_id}] 候選路線 IDs: {candidate_ids}")
+        
+        # 獲取候選路線數據
         trails_data = []
         conn = get_db_connection()
-
-        if (not trail_ids) and conn:
-            print("向量搜尋無結果，使用 SQL fallback...")
-            fallback_rows = sql_keyword_search(conn, user_msg, filters=filters, limit=10)
-            print(f"SQL fallback found: {len(fallback_rows)} rows")
-            if fallback_rows:
-                if randomize_mode and len(fallback_rows) > 3:
-                    import random
-                    fallback_rows = random.sample(fallback_rows, 3)
-                trail_ids = [str(r['trail_id']) for r in fallback_rows][:3]
-                trails_data = fallback_rows[:3]
-
-        if conn and trail_ids and not trails_data:
+        
+        if candidate_ids and conn:
             try:
                 with conn.cursor(cursor_factory=RealDictCursor) as cur:
                     query = sql.SQL(
@@ -998,188 +1282,118 @@ def recommend():
                         ST_AsGeoJSON(geom_wkt_wgs84) as geojson_str
                         FROM {} WHERE trail_id = ANY(%s)"""
                     ).format(sql.Identifier(TABLE_NAME))
-                    cur.execute(query, (trail_ids,))
+                    cur.execute(query, (candidate_ids,))
                     rows = cur.fetchall()
-
+                    
                     for row in rows:
                         if row.get('geojson_str'):
                             try:
                                 row['geojson'] = json.loads(row['geojson_str'])
                             except:
-                                row['geojson'] = None
-
+                                pass
+                    
                     rows_map = {str(row['trail_id']): row for row in rows}
-                    for tid in trail_ids:
+                    for tid in candidate_ids:
                         if tid in rows_map:
                             trails_data.append(rows_map[tid])
-
             except Exception as e:
-                print(f"SQL error (可能資料庫沒有 PostGIS 或欄位格式不符): {e}")
-                try:
-                    with conn.cursor(cursor_factory=RealDictCursor) as cur2:
-                        query = sql.SQL("SELECT * FROM {} WHERE trail_id = ANY(%s)").format(sql.Identifier(TABLE_NAME))
-                        cur2.execute(query, (trail_ids,))
-                        rows = cur2.fetchall()
-                        rows_map = {str(row['trail_id']): row for row in rows}
-                        for tid in trail_ids:
-                            if tid in rows_map:
-                                trails_data.append(rows_map[tid])
-                except Exception as e2:
-                    print(f"回退查詢也失敗: {e2}")
+                print(f"SQL error: {e}")
             finally:
                 conn.close()
-        elif conn:
-            conn.close()
-
-        print(f"[{session_id}] Fetched DB rows: {len(trails_data)}")
-        formatted_trails = [format_trail_for_frontend(t, lang=lang) for t in trails_data]
-
-        if not formatted_trails:
+        
+        # SQL fallback
+        if not trails_data:
+            print("向量搜尋無結果，使用 SQL fallback...")
+            conn = get_db_connection()
+            if conn:
+                fallback_rows = sql_keyword_search(conn, user_msg, filters=filters, limit=10)
+                if fallback_rows:
+                    trails_data = fallback_rows
+                conn.close()
+        
+        print(f"[{session_id}] 找到 {len(trails_data)} 條候選路線")
+        
+        if not trails_data:
             district_msg = ''
             if filters.get('district'):
                 district_msg = f"（已搜尋「{filters.get('district')}」地區）"
-
+            
             no_result_msg = {
                 'en': "Sorry, no relevant trails found. Please try more specific criteria.",
                 'zh': f"抱歉，找不到相關路線。{district_msg}請嘗試更具體的條件。"
             }
-
-            response = {
-                "ai_content": no_result_msg.get(lang, no_result_msg['zh']),
-                "trails": [],
-                "location_extracted": extracted_location
-            }
+            no_result = no_result_msg.get(lang, no_result_msg['zh'])
             
-            # Log the query for evaluation (only if it's a valid query with no results)
             execution_time = (datetime.now() - start_time).total_seconds() * 1000
-            log_query_evaluation(
-                user_msg=user_msg,
-                response=response,
-                trails=[],
-                location_extracted=extracted_location,
-                filters=filters,
-                vector_ids=trail_ids,
-                execution_time_ms=execution_time,
-                error=None,
-                session_id=session_id
-            )
+            log_query_evaluation(user_msg, {"ai_content": no_result, "rejected": False}, [], extracted_location, filters, candidate_ids, execution_time, None, session_id, intent)
             
             return jsonify({
-                "choices": [{"message": {"content": no_result_msg.get(lang, no_result_msg['zh'])}}],
+                "choices": [{"message": {"content": no_result}}],
                 "trails": [],
                 "location_extracted": extracted_location,
                 "session_id": session_id
             })
-
-        # ===== 原本的 RAG prompt & DeepSeek 回覆 =====
-        context_str = ""
-        for i, t in enumerate(formatted_trails, 1):
-            if lang == 'en':
-                context_str += (
-                    f"Trail {i}: {t['name']}\n"
-                    f"- Difficulty: {t['difficulty']}\n"
-                    f"- Length: {t['length']}\n"
-                    f"- Transport: {t['transport']}\n"
-                    f"- Features: {t['features']}\n"
-                    "----------------\n"
-                )
-            else:
-                context_str += (
-                    f"路線{i}: {t['name']}\n"
-                    f"- 難度: {t['difficulty']}\n"
-                    f"- 長度: {t['length']}\n"
-                    f"- 交通: {t['transport']}\n"
-                    f"- 特色: {t['features']}\n"
-                    "----------------\n"
-                )
-
-        if lang == 'en':
-            rag_prompt = (
-                "You are a professional Hong Kong hiking trail recommender. "
-                "Recommend trails based on【Real Data】below. Rules: Cite specific details. "
-                "If features missing, infer from trail name/region. Use friendly English."
-            )
-            user_prompt = f"User question: {user_msg}\n\n【Real Data】:\n{context_str}"
-        else:
-            rag_prompt = (
-                "你是專業的香港行山路線推薦員。請根據【真實數據】推薦路線。"
-                "規則：必須引用具體資訊。如特色欄位空白，請根據路線名稱和地區推測。用親切繁體中文回答。"
-            )
-            user_prompt = f"用戶問題：{user_msg}\n\n【真實數據】:\n{context_str}"
-
-        ai_content = ""
-        try:
-            ai_resp = requests.post(
-                'https://api.deepseek.com/chat/completions',
-                headers={
-                    'Content-Type': 'application/json',
-                    'Authorization': f'Bearer {API_KEY}'
-                },
-                json={
-                    'model': 'deepseek-chat',
-                    'messages': [
-                        {'role': 'system', 'content': rag_prompt},
-                        {'role': 'user', 'content': user_prompt}
-                    ],
-                    'temperature': 0.7
-                },
-                timeout=60
-            )
-            if ai_resp.status_code == 200:
-                ai_content = ai_resp.json().get('choices', [{}])[0].get('message', {}).get('content', '')
-        except Exception as e:
-            print(f"DeepSeek (RAG) error: {e}")
-            ai_content = "AI service temporarily unavailable." if lang == 'en' else "AI 服務暫時不可用。"
-
-        response = {
-            "ai_content": ai_content,
-            "trails": formatted_trails,
-            "location_extracted": extracted_location
-        }
         
-        # Log the query for evaluation (only valid queries)
+        # 計算評分並排序
+        query_text_for_ranking, _ = extract_query_info(user_msg)
+        expanded_query = expand_query_with_aliases(query_text_for_ranking)
+        q_emb = encoder.encode([expanded_query]).astype('float32')
+        
+        for trail in trails_data:
+            trail_text = f"{trail.get('trail_name_ch', '')} {trail.get('introduction_ch', '')} {trail.get('start_transport_ch', '')}"
+            trail_emb = encoder.encode([trail_text]).astype('float32')
+            similarity = np.dot(trail_emb, q_emb.T)[0][0]
+            trail['_score'] = similarity
+        
+        trails_data.sort(key=lambda x: x.get('_score', 0), reverse=True)
+        
+        # 決定推薦數量
+        recommended_count = determine_recommendation_count(user_msg, len(trails_data))
+        selected_trails = trails_data[:recommended_count]
+        formatted_trails = [format_trail_for_frontend(t, lang=lang) for t in selected_trails]
+        
+        print(f"[{session_id}] 最終推薦 {len(formatted_trails)} 條路線")
+        
+        # 創建推薦 prompt
+        rag_prompt, user_prompt = create_recommendation_prompt(formatted_trails, user_msg, lang)
+        
+        messages = [
+            {'role': 'system', 'content': rag_prompt},
+            {'role': 'user', 'content': user_prompt}
+        ]
+        
+        ai_content = call_deepseek_api(messages, max_tokens=1500, temperature=0.7)
+        if not ai_content:
+            ai_content = "AI service temporarily unavailable." if lang == 'en' else "AI 服務暫時不可用。"
+        
         execution_time = (datetime.now() - start_time).total_seconds() * 1000
-        log_query_evaluation(
-            user_msg=user_msg,
-            response=response,
-            trails=formatted_trails,
-            location_extracted=extracted_location,
-            filters=filters,
-            vector_ids=trail_ids,
-            execution_time_ms=execution_time,
-            error=None,
-            session_id=session_id
-        )
+        log_query_evaluation(user_msg, {"ai_content": ai_content, "rejected": False}, formatted_trails, extracted_location, filters, candidate_ids, execution_time, None, session_id, intent)
         
         return jsonify({
             "choices": [{"message": {"content": ai_content}}],
             "trails": formatted_trails,
             "location_extracted": extracted_location,
-            "session_id": session_id
+            "session_id": session_id,
+            "intent": intent,
+            "count": len(formatted_trails)
         })
-
+        
     except Exception as e:
         print(f"recommend error: {e}")
-        execution_time = (datetime.now() - start_time).total_seconds() * 1000
+        import traceback
+        traceback.print_exc()
         
-        # Only log errors for valid queries (not rejected ones)
-        # Check if this was a rejected query by looking at the response
-        if 'is_relevant' in locals() and not is_relevant:
-            print(f"[{session_id}] 錯誤發生在被拒絕的查詢，不記錄")
-        else:
-            log_query_evaluation(
-                user_msg=data.get('message', '') if 'data' in locals() else '',
-                response={"ai_content": str(e)},
-                trails=[],
-                location_extracted="",
-                filters={},
-                vector_ids=[],
-                execution_time_ms=execution_time,
-                error=e,
-                session_id=session_id
-            )
+        error_msg = {
+            'en': "Sorry, an error occurred. Please try again later.",
+            'zh': "抱歉，處理時發生錯誤，請稍後再試。"
+        }
+        lang = detect_language(user_msg) if 'user_msg' in locals() else 'zh'
         
-        return jsonify({"error": str(e), "session_id": session_id}), 500
+        return jsonify({
+            "choices": [{"message": {"content": error_msg.get(lang, error_msg['zh'])}}],
+            "trails": [],
+            "session_id": session_id
+        })
 
 
 @app.route('/api/route/<routeId>', methods=['GET'])
@@ -1223,16 +1437,17 @@ def get_route_details(routeId):
     finally:
         conn.close()
 
+
 @app.route('/api/evaluation/stats', methods=['GET'])
 def get_evaluation_stats_endpoint():
-    """Get evaluation statistics from logs (only valid queries)"""
+    """Get evaluation statistics from logs"""
     if not os.path.exists(EVAL_LOG_FILE):
         return jsonify({"error": "No evaluation logs found", "total_queries": 0})
     
     stats = {
         "total_queries": 0,
+        "queries_by_intent": {},
         "queries_by_language": {},
-        "queries_by_filter": {},
         "avg_trails_returned": 0,
         "avg_execution_time": 0,
         "error_rate": 0
@@ -1249,14 +1464,13 @@ def get_evaluation_stats_endpoint():
                     entry = json.loads(line)
                     stats["total_queries"] += 1
                     
+                    # Intent stats
+                    intent = entry.get("intent", "unknown")
+                    stats["queries_by_intent"][intent] = stats["queries_by_intent"].get(intent, 0) + 1
+                    
                     # Language stats
                     lang = entry["query"]["language"]
                     stats["queries_by_language"][lang] = stats["queries_by_language"].get(lang, 0) + 1
-                    
-                    # Filter stats
-                    filters = entry["query"]["filters"]
-                    filter_key = str(filters) if filters else "no_filters"
-                    stats["queries_by_filter"][filter_key] = stats["queries_by_filter"].get(filter_key, 0) + 1
                     
                     # Metrics
                     total_trails += entry["metrics"]["trails_returned"]
@@ -1275,8 +1489,14 @@ def get_evaluation_stats_endpoint():
     
     return jsonify(stats)
 
+
 if __name__ == '__main__':
+    print("=" * 60)
     print("AI Hybrid Search API Server running on port 5000")
+    print("支援的意圖類型:")
+    print("  - recommendation: 路線推薦（動態返回 1-3 張卡片）")
+    print("  - general: 一般行山問題（直接回答，無卡片）")
+    print("  - specific_trail: 具體路線查詢（返回詳細資訊和卡片）")
+    print("=" * 60)
     print(f"Evaluation logs will be saved to: {EVAL_LOG_FILE}")
-    print("Note: Only valid hiking-related queries will be logged. Rejected queries are not recorded.")
     app.run(host='127.0.0.1', port=5000, debug=True)
