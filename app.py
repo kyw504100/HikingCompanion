@@ -155,6 +155,18 @@ GENERAL_HIKING_KEYWORDS = [
     'wild boar', 'monkey', 'snake', 'time', 'open', 'close', 'season'
 ]
 
+# 明顯非行山問題的關鍵詞（快速拒絕，不需要 AI 判斷）
+CLEARLY_IRRELEVANT_KEYWORDS = [
+    '股票', '投資', '理財', 'stocks', 'investment', '基金', 'fund',
+    '餐廳', '美食', '食評', 'restaurant', 'food', 'cafe', '咖啡',
+    '電影', '電視', 'movie', 'tv', 'film', '劇集',
+    '政治', '選舉', 'election', 'politics', '政府', '立法會',
+    '程式碼', 'code', 'program', 'python', 'javascript', 'html', 'css',
+    '購物', 'shopping', '商店', '商場', '百貨',
+    '美容', '化妝', 'beauty', 'makeup', '護膚',
+    '結婚', '婚禮', 'wedding', '婚紗'
+]
+
 # 香港主要行山徑名稱（用於識別具體路線查詢）
 KNOWN_TRAILS = [
     '麥理浩徑', '衛奕信徑', '鳳凰徑', '港島徑',
@@ -170,6 +182,9 @@ KNOWN_TRAILS = [
     'tai mo shan', 'victoria peak', 'lantau peak'
 ]
 
+# 最大卡片數量限制
+MAX_TRAIL_CARDS = 3
+
 def detect_language(text):
     """Simple language detection"""
     if not text:
@@ -182,6 +197,192 @@ def detect_language(text):
     if ascii_count / total_chars > 0.6:
         return 'en'
     return 'zh'
+
+def quick_keyword_filter(user_msg):
+    """
+    快速關鍵詞過濾
+    返回: 'hiking' (行山相關), 'irrelevant' (明顯無關), 'uncertain' (不確定，需要 AI 判斷)
+    """
+    msg_lower = user_msg.lower()
+    
+    # 首先檢查是否為明顯非行山問題
+    for keyword in CLEARLY_IRRELEVANT_KEYWORDS:
+        if keyword in msg_lower:
+            print(f"[QuickFilter] 檢測到明顯無關關鍵詞: {keyword}")
+            return 'irrelevant'
+    
+    # 檢查是否包含行山相關關鍵詞
+    hiking_keywords = [
+        '行山', '遠足', '爬山', '登山', 'hiking', 'trekking', 'trail',
+        '行山徑', '遠足徑', '郊遊徑', '家樂徑', '自然徑',
+        '路線', 'route', '郊野公園', 'country park',
+        '麥理浩', '衛奕信', '鳳凰徑', '港島徑', '龍脊', '獅子山', '大帽山',
+        '難度', 'difficulty', '風景', 'scenic', 'view'
+    ]
+    
+    for keyword in hiking_keywords:
+        if keyword in msg_lower:
+            print(f"[QuickFilter] 檢測到行山關鍵詞: {keyword}")
+            return 'hiking'
+    
+    # 不確定，需要 AI 判斷
+    return 'uncertain'
+
+def ai_relevance_judgment(user_msg, lang):
+    """
+    使用 AI 判斷用戶問題是否與行山相關
+    返回: (is_relevant, reason)
+    """
+    if lang == 'en':
+        system_prompt = (
+            "You are a relevance classifier. Your ONLY job is to determine if a user's question is related to "
+            "Hong Kong hiking, trails, country parks, outdoor safety, or hiking equipment.\n\n"
+            "Rules:\n"
+            "1. Output ONLY a JSON object with two fields: 'relevant' (boolean) and 'reason' (string).\n"
+            "2. 'relevant' should be true if the question is about:\n"
+            "   - Hiking trails in Hong Kong\n"
+            "   - Trail difficulty, length, transportation\n"
+            "   - Hiking safety, gear, weather considerations\n"
+            "   - Specific trails (e.g., MacLehose Trail, Dragon's Back)\n"
+            "   - Country parks, scenic views, outdoor activities\n"
+            "3. 'relevant' should be false if the question is about:\n"
+            "   - Coding, programming, technology\n"
+            "   - Politics, finance, shopping, entertainment\n"
+            "   - Food, restaurants, movies, games\n"
+            "   - Any topic completely unrelated to hiking/outdoors\n"
+            "4. Be generous - if the question could be hiking-related, mark as relevant.\n\n"
+            "Example output: {\"relevant\": true, \"reason\": \"User asking about trail difficulty\"}\n"
+            "Example output: {\"relevant\": false, \"reason\": \"User asking about stock market\"}"
+        )
+        user_prompt = f"Question: {user_msg}\n\nIs this question related to Hong Kong hiking or outdoor activities?"
+    else:
+        system_prompt = (
+            "你是一個相關性分類器。你唯一的任務是判斷用戶的問題是否與香港行山、行山路線、"
+            "郊野公園、戶外安全或行山裝備相關。\n\n"
+            "規則：\n"
+            "1. 只輸出 JSON 格式，包含兩個欄位：'relevant' (布林值) 和 'reason' (字串)。\n"
+            "2. 'relevant' 為 true 的情況：\n"
+            "   - 香港行山路線查詢\n"
+            "   - 路線難度、長度、交通資訊\n"
+            "   - 行山安全、裝備、天氣考慮\n"
+            "   - 特定路線（如麥理浩徑、龍脊）\n"
+            "   - 郊野公園、風景、戶外活動\n"
+            "3. 'relevant' 為 false 的情況：\n"
+            "   - 程式碼、程式設計、科技問題\n"
+            "   - 政治、金融、購物、娛樂\n"
+            "   - 美食、餐廳、電影、遊戲\n"
+            "   - 任何與行山/戶外完全無關的主題\n"
+            "4. 判斷標準要寬容 - 如果問題可能與行山相關，就標記為相關。\n\n"
+            "輸出範例：{\"relevant\": true, \"reason\": \"用戶詢問路線難度\"}\n"
+            "輸出範例：{\"relevant\": false, \"reason\": \"用戶詢問股票市場\"}"
+        )
+        user_prompt = f"問題：{user_msg}\n\n這個問題是否與香港行山或戶外活動相關？"
+    
+    messages = [
+        {'role': 'system', 'content': system_prompt},
+        {'role': 'user', 'content': user_prompt}
+    ]
+    
+    try:
+        response = requests.post(
+            'https://api.deepseek.com/chat/completions',
+            headers={
+                'Content-Type': 'application/json',
+                'Authorization': f'Bearer {API_KEY}'
+            },
+            json={
+                'model': 'deepseek-chat',
+                'messages': messages,
+                'temperature': 0.1,
+                'max_tokens': 200,
+                'response_format': {"type": "json_object"}
+            },
+            timeout=15
+        )
+        
+        if response.status_code == 200:
+            content = response.json().get('choices', [{}])[0].get('message', {}).get('content', '')
+            try:
+                # 嘗試解析 JSON
+                json_match = re.search(r'\{[^{}]*\}', content)
+                if json_match:
+                    result = json.loads(json_match.group())
+                    relevant = result.get('relevant', False)
+                    reason = result.get('reason', 'AI 判斷完成')
+                    print(f"[AIRelevance] 判斷結果: relevant={relevant}, reason={reason}")
+                    return relevant, reason
+                else:
+                    print(f"[AIRelevance] 無法解析 JSON: {content}")
+                    return False, "AI 判斷格式錯誤"
+            except json.JSONDecodeError as e:
+                print(f"[AIRelevance] JSON 解析錯誤: {e}")
+                return False, "AI 判斷解析失敗"
+        else:
+            print(f"[AIRelevance] API 錯誤: {response.status_code}")
+            return False, "AI 判斷服務暫時不可用"
+            
+    except requests.exceptions.Timeout:
+        print(f"[AIRelevance] API 超時")
+        return False, "AI 判斷超時"
+    except Exception as e:
+        print(f"[AIRelevance] 例外錯誤: {e}")
+        return False, f"AI 判斷錯誤: {str(e)}"
+
+def is_hiking_related(user_msg, lang='zh'):
+    """
+    判斷用戶問題是否與行山相關
+    採用雙層架構：快速關鍵詞過濾 + AI 智能判斷
+    返回: (is_relevant, reason, method_used)
+    """
+    # 第一層：快速關鍵詞過濾
+    filter_result = quick_keyword_filter(user_msg)
+    
+    if filter_result == 'hiking':
+        return True, "快速關鍵詞匹配：檢測到行山相關詞彙", "keyword"
+    
+    if filter_result == 'irrelevant':
+        return False, "快速關鍵詞匹配：檢測到明顯無關詞彙", "keyword"
+    
+    # 第二層：AI 智能判斷
+    print(f"[Relevance] 關鍵詞無法確定，啟用 AI 判斷...")
+    is_relevant, reason = ai_relevance_judgment(user_msg, lang)
+    
+    if is_relevant:
+        return True, f"AI 判斷：{reason}", "ai"
+    else:
+        return False, f"AI 判斷：{reason}", "ai"
+
+def generate_rejection_response(lang, reason, method_used):
+    """生成拒絕回答的回應，根據判斷方法提供不同回應"""
+    if method_used == "keyword":
+        if lang == 'en':
+            return (
+                "I'm a Hong Kong hiking assistant focused on helping you discover trails, "
+                "learn about hiking safety, and explore Hong Kong's beautiful countryside. "
+                "I can't answer questions about other topics. Feel free to ask me about hiking trails, "
+                "gear suggestions, or outdoor safety!"
+            )
+        else:
+            return (
+                "我是專注於香港行山的智能助手，主要幫你探索行山路線、了解行山安全、"
+                "以及探索香港美麗的郊野。我無法回答其他領域的問題。"
+                "你可以問我關於行山路線、裝備建議或戶外安全的問題！"
+            )
+    else:
+        # AI 判斷後的拒絕回應 - 更具體地說明原因
+        if lang == 'en':
+            return (
+                f"I'm a Hong Kong hiking assistant. Based on my understanding, your question "
+                f"doesn't seem to be related to hiking or outdoor activities. {reason}\n\n"
+                f"Please feel free to ask me about Hong Kong hiking trails, safety tips, "
+                f"gear suggestions, or scenic routes!"
+            )
+        else:
+            return (
+                f"我是專注於香港行山的智能助手。根據我的理解，您的問題似乎與行山或戶外活動無關。"
+                f"{reason}\n\n"
+                f"請隨時問我關於香港行山路線、安全貼士、裝備建議或風景路線的問題！"
+            )
 
 def classify_intent(user_msg):
     """
@@ -217,12 +418,15 @@ def classify_intent(user_msg):
 def determine_recommendation_count(user_msg, available_count):
     """
     根據用戶需求判斷應該返回幾條路線
-    返回: 推薦數量 (1, 2, 3)
+    返回: 推薦數量 (1, 2, 3)，不超過 MAX_TRAIL_CARDS 和 available_count
     """
     msg_lower = user_msg.lower()
     
-    # 如果可用路線少於3條，返回所有可用路線
-    if available_count < 3:
+    # 最大不超過 MAX_TRAIL_CARDS
+    max_allowed = min(MAX_TRAIL_CARDS, available_count)
+    
+    # 如果可用路線少於等於 MAX_TRAIL_CARDS，返回所有可用路線
+    if available_count <= MAX_TRAIL_CARDS:
         print(f"[Count] 可用路線只有 {available_count} 條，返回全部")
         return available_count
     
@@ -231,26 +435,26 @@ def determine_recommendation_count(user_msg, available_count):
         print("[Count] 用戶要求最佳/單條推薦，返回 1 條")
         return 1
     if any(w in msg_lower for w in ['兩條', '2條', '兩條路線', 'two trails', '2 trails']):
-        print("[Count] 用戶指定返回 2 條路線")
-        return 2
+        print("[Count] 用戶指定返回 2 條")
+        return min(2, max_allowed)
     if any(w in msg_lower for w in ['三條', '3條', '三條路線', 'three trails', '3 trails']):
-        print("[Count] 用戶指定返回 3 條路線")
-        return 3
+        print("[Count] 用戶指定返回 3 條")
+        return min(3, max_allowed)
     
     # 附近路線 - 返回較少數量
     if any(w in msg_lower for w in ['附近', '最近', 'near', 'nearby', 'closest']):
         print("[Count] 用戶要求附近路線，返回 2 條")
-        return 2
+        return min(2, max_allowed)
     
     # 特定地區 - 返回適中數量
     for district in DISTRICT_KEYWORDS.keys():
         if district in msg_lower:
             print(f"[Count] 用戶指定地區 {district}，返回 2 條")
-            return 2
+            return min(2, max_allowed)
     
-    # 默認返回 3 條
-    print("[Count] 默認返回 3 條路線")
-    return 3
+    # 默認返回 MAX_TRAIL_CARDS
+    print(f"[Count] 默認返回 {MAX_TRAIL_CARDS} 條路線")
+    return max_allowed
 
 def extract_specific_trail_names(user_msg):
     """提取用戶指定的具體路線名稱"""
@@ -273,80 +477,6 @@ def extract_district_mention(user_msg):
             if keyword.lower() in msg_lower:
                 return district
     return None
-
-def is_hiking_related(user_msg):
-    """
-    判斷用戶問題是否與行山、遠足、路線推薦相關
-    返回 (is_relevant, reason)
-    """
-    msg_lower = user_msg.lower()
-    
-    # 行山相關的關鍵詞（正面關鍵詞）
-    hiking_keywords = [
-        '行山', '遠足', '爬山', '登山', 'hiking', 'trail', 'trekking',
-        '路線', 'route', '郊遊', '行山路線', '遠足徑', '行山徑',
-        '難度', 'difficulty', '風景', 'scenic', 'view', '景色',
-        '起點', '終點', '交通', 'transport', '長度', 'length',
-        '初學', '新手', 'beginner', 'easy', '簡單', '容易',
-        '中級', 'moderate', '困難', 'hard', '挑戰', 'challenging',
-        '推薦', 'recommend', '介紹', '介紹路線',
-        '獅子山', '大帽山', '龍脊', '鳳凰山', '麥理浩', '衛奕信',
-        '港島徑', '鳳凰徑', '大嶼山', '西貢', '荃灣', '沙田', '屯門', '元朗',
-        '郊野公園', 'country park', '水塘', '水庫', 'reservoir', '輪椅徑', 'wheel chair trails'
-    ]
-    
-    # 明顯不相關的關鍵詞（負面關鍵詞）
-    irrelevant_keywords = [
-        '股票', '投資', '理財', 'stocks', 'investment', '基金', 'fund',
-        '餐廳', '美食', '食評', 'restaurant', 'food', 'cafe', '咖啡',
-        '電影', '電視', 'movie', 'tv', 'film', '劇集',
-        '政治', '選舉', 'election', 'politics', '政府', '立法會',
-        '科技', '手機', '電腦', 'tech', 'phone', 'computer', '程式',
-        '購物', 'shopping', '商店', '商場', '百貨',
-        '教育', '學校', '大學', 'education', 'school', '課程',
-        '醫療', '醫生', '醫院', 'medical', 'doctor', '診所',
-        '音樂', '歌曲', 'music', 'song', '演唱會',
-        '遊戲', '打機', 'game', 'gaming', '電競',
-        '寵物', '動物', 'pet', 'animal', '貓', '狗',
-        '求職', '工作', 'job', 'career', 'work', '招聘',
-        '汽車', '車', 'car', '買車', '賣車',
-        '法律', '律師', 'law', 'legal',
-        '美容', '化妝', 'beauty', 'makeup', '護膚',
-        '結婚', '婚禮', 'wedding', '婚紗'
-    ]
-    
-    has_hiking = any(kw in msg_lower for kw in hiking_keywords)
-    
-    # 檢查是否包含明顯不相關的關鍵詞
-    for kw in irrelevant_keywords:
-        if kw in msg_lower:
-            if has_hiking:
-                continue
-            return False, f"問題與行山無關（涉及 {kw}）"
-    
-    if has_hiking:
-        return True, "與行山相關"
-    
-    if len(user_msg.strip()) < 3:
-        return False, "問題太模糊，無法確定是否與行山相關"
-    
-    return False, "問題與行山路線推薦無關"
-
-def generate_rejection_response(lang, reason):
-    """生成拒絕回答的回應"""
-    if lang == 'en':
-        return (
-            "I'm a Hong Kong hiking assistant focused on helping you discover trails, "
-            "learn about hiking safety, and explore Hong Kong's beautiful countryside. "
-            "I can't answer questions about other topics. Feel free to ask me about hiking trails, "
-            "gear suggestions, or outdoor safety!"
-        )
-    else:
-        return (
-            "我是專注於香港行山的智能助手，主要幫你探索行山路線、了解行山安全、"
-            "以及探索香港美麗的郊野。我無法回答其他領域的問題。"
-            "你可以問我關於行山路線、裝備建議或戶外安全的問題！"
-        )
 
 def create_general_response_prompt(user_msg, lang):
     """創建一般行山問題的 system prompt"""
@@ -1091,7 +1221,10 @@ def format_trail_for_frontend(row, lang='zh'):
         return {}
 
 def search_trails_by_name(trail_names, lang='zh'):
-    """根據路線名稱搜索路線"""
+    """
+    根據路線名稱搜索路線
+    限制最多返回 MAX_TRAIL_CARDS 條路線
+    """
     trails_data = []
     conn = get_db_connection()
     
@@ -1109,10 +1242,11 @@ def search_trails_by_name(trail_names, lang='zh'):
                     """SELECT *,
                     ST_AsText(geom_wkt_wgs84) as geom_wkt_text,
                     ST_AsGeoJSON(geom_wkt_wgs84) as geojson_str
-                    FROM {} WHERE {}"""
+                    FROM {} WHERE {} LIMIT %s"""
                 ).format(sql.Identifier(TABLE_NAME), where_clause)
                 
-                cur.execute(query, params)
+                params.append(MAX_TRAIL_CARDS)
+                cur.execute(query, tuple(params))
                 rows = cur.fetchall()
                 
                 for row in rows:
@@ -1128,7 +1262,13 @@ def search_trails_by_name(trail_names, lang='zh'):
         finally:
             conn.close()
     
-    return [format_trail_for_frontend(t, lang=lang) for t in trails_data]
+    formatted_trails = [format_trail_for_frontend(t, lang=lang) for t in trails_data]
+    
+    if len(formatted_trails) > MAX_TRAIL_CARDS:
+        formatted_trails = formatted_trails[:MAX_TRAIL_CARDS]
+        print(f"[SearchByName] 限制為 {MAX_TRAIL_CARDS} 條路線")
+    
+    return formatted_trails
 
 @app.route('/api/recommend', methods=['POST'])
 def recommend():
@@ -1145,18 +1285,20 @@ def recommend():
         lang = detect_language(user_msg)
         print(f"[{session_id}] Detected language: {lang}")
         
-        # ========== 步驟1: 行山相關性檢查 ==========
-        is_relevant, relevance_reason = is_hiking_related(user_msg)
-        print(f"[{session_id}] Relevance: {is_relevant} - {relevance_reason}")
+        # ========== 步驟1: 行山相關性檢查（雙層架構） ==========
+        is_relevant, relevance_reason, method_used = is_hiking_related(user_msg, lang)
+        print(f"[{session_id}] Relevance: {is_relevant} - {relevance_reason} (方法: {method_used})")
         
         if not is_relevant:
-            rejection_response = generate_rejection_response(lang, relevance_reason)
+            rejection_response = generate_rejection_response(lang, relevance_reason, method_used)
             return jsonify({
                 "choices": [{"message": {"content": rejection_response}}],
                 "trails": [],
                 "location_extracted": "",
                 "session_id": session_id,
-                "rejected": True
+                "rejected": True,
+                "relevance_method": method_used,
+                "relevance_reason": relevance_reason
             })
         
         # ========== 步驟2: 意圖分類 ==========
@@ -1186,9 +1328,12 @@ def recommend():
                     "session_id": session_id
                 })
             
-            # 為每條路線生成詳細回應
+            if len(formatted_trails) > MAX_TRAIL_CARDS:
+                formatted_trails = formatted_trails[:MAX_TRAIL_CARDS]
+                print(f"[{session_id}] 具體路線查詢結果超過 {MAX_TRAIL_CARDS} 條，已限制")
+            
             ai_content_parts = []
-            for trail in formatted_trails:
+            for trail in formatted_trails[:MAX_TRAIL_CARDS]:
                 prompt_data = create_specific_trail_prompt(trail, user_msg, lang)
                 messages = [
                     {'role': 'system', 'content': prompt_data['system']},
@@ -1265,11 +1410,9 @@ def recommend():
         nearest_requested = any(w in user_msg for w in ['最近', '最短', '最近路線', '離我最近', 'nearest', 'closest'])
         randomize_mode = not nearest_requested
         
-        # 先獲取更多候選路線（用於判斷可用數量）
         candidate_ids = vector_db.search(query_text, filters=filters, top_k=100, final_k=10, randomize=randomize_mode)
         print(f"[{session_id}] 候選路線 IDs: {candidate_ids}")
         
-        # 獲取候選路線數據
         trails_data = []
         conn = get_db_connection()
         
@@ -1301,7 +1444,6 @@ def recommend():
             finally:
                 conn.close()
         
-        # SQL fallback
         if not trails_data:
             print("向量搜尋無結果，使用 SQL fallback...")
             conn = get_db_connection()
@@ -1347,14 +1489,12 @@ def recommend():
         
         trails_data.sort(key=lambda x: x.get('_score', 0), reverse=True)
         
-        # 決定推薦數量
         recommended_count = determine_recommendation_count(user_msg, len(trails_data))
         selected_trails = trails_data[:recommended_count]
         formatted_trails = [format_trail_for_frontend(t, lang=lang) for t in selected_trails]
         
-        print(f"[{session_id}] 最終推薦 {len(formatted_trails)} 條路線")
+        print(f"[{session_id}] 最終推薦 {len(formatted_trails)} 條路線（最多 {MAX_TRAIL_CARDS} 條）")
         
-        # 創建推薦 prompt
         rag_prompt, user_prompt = create_recommendation_prompt(formatted_trails, user_msg, lang)
         
         messages = [
@@ -1464,15 +1604,12 @@ def get_evaluation_stats_endpoint():
                     entry = json.loads(line)
                     stats["total_queries"] += 1
                     
-                    # Intent stats
                     intent = entry.get("intent", "unknown")
                     stats["queries_by_intent"][intent] = stats["queries_by_intent"].get(intent, 0) + 1
                     
-                    # Language stats
                     lang = entry["query"]["language"]
                     stats["queries_by_language"][lang] = stats["queries_by_language"].get(lang, 0) + 1
                     
-                    # Metrics
                     total_trails += entry["metrics"]["trails_returned"]
                     total_time += entry["metrics"]["execution_time_ms"]
                     if entry["metrics"]["has_error"]:
@@ -1493,10 +1630,14 @@ def get_evaluation_stats_endpoint():
 if __name__ == '__main__':
     print("=" * 60)
     print("AI Hybrid Search API Server running on port 5000")
+    print(f"最大卡片數量限制: {MAX_TRAIL_CARDS} 張")
+    print("行山相關性判斷採用雙層架構:")
+    print("  - 第一層: 快速關鍵詞過濾（毫秒級）")
+    print("  - 第二層: AI 智能判斷（約1-2秒，僅在不確定時觸發）")
     print("支援的意圖類型:")
     print("  - recommendation: 路線推薦（動態返回 1-3 張卡片）")
     print("  - general: 一般行山問題（直接回答，無卡片）")
-    print("  - specific_trail: 具體路線查詢（返回詳細資訊和卡片）")
+    print("  - specific_trail: 具體路線查詢（返回詳細資訊和卡片，最多3張）")
     print("=" * 60)
     print(f"Evaluation logs will be saved to: {EVAL_LOG_FILE}")
     app.run(host='127.0.0.1', port=5000, debug=True)
