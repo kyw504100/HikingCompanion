@@ -116,20 +116,20 @@ function createTrailCards(trails, container) {
                 ${transport ? `<p><strong>${transportLabel}:</strong> ${escapeHtml(transport)}</p>` : ''}
                 ${features ? `<p><strong>${featuresLabel}:</strong> ${escapeHtml(features)}</p>` : ''}
                 ${(startingImg || endingImg) ? `
-                <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+                <div class="trail-img-grid">
                     ${startingImg ? `
-                    <div style="flex:1;min-width:120px;">
-                        <p style="font-size:11px;color:#888;margin:0 0 3px;">${startImgLabel}</p>
-                        <img src="${startingImg}" alt="起點"
-                             style="width:100%;border-radius:6px;object-fit:cover;max-height:130px;"
-                             onerror="console.log('圖片載入失敗:', this.src)">
+                    <div class="trail-img-wrap">
+                        <span class="trail-img-label">${startImgLabel}</span>
+                        <img src="${startingImg}" alt="起點" class="trail-img"
+                             onclick="event.stopPropagation(); openLightbox('${startingImg}', '${startImgLabel}')"
+                             onerror="this.closest('.trail-img-wrap').style.display='none'">
                     </div>` : ''}
                     ${endingImg ? `
-                    <div style="flex:1;min-width:120px;">
-                        <p style="font-size:11px;color:#888;margin:0 0 3px;">${endImgLabel}</p>
-                        <img src="${endingImg}" alt="終點"
-                             style="width:100%;border-radius:6px;object-fit:cover;max-height:130px;"
-                             onerror="console.log('圖片載入失敗:', this.src)">
+                    <div class="trail-img-wrap">
+                        <span class="trail-img-label">${endImgLabel}</span>
+                        <img src="${endingImg}" alt="終點" class="trail-img"
+                             onclick="event.stopPropagation(); openLightbox('${endingImg}', '${endImgLabel}')"
+                             onerror="this.closest('.trail-img-wrap').style.display='none'">
                     </div>` : ''}
                 </div>` : ''}
                 <div class="card-map" id="cardMap${index + 1}" onclick="event.stopPropagation();"></div>
@@ -356,4 +356,24 @@ function showToast(message) {
             toast.remove();
         }, 300);
     }, 2000);
+}
+
+function openLightbox(src, label) {
+    let overlay = document.getElementById('imgLightbox');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'imgLightbox';
+        overlay.className = 'lightbox-overlay';
+        overlay.innerHTML = `
+            <div class="lightbox-box" onclick="event.stopPropagation()">
+                <div class="lightbox-label" id="lightboxLabel"></div>
+                <img id="lightboxImg" src="" alt="">
+            </div>
+        `;
+        overlay.addEventListener('click', () => overlay.classList.remove('active'));
+        document.body.appendChild(overlay);
+    }
+    document.getElementById('lightboxImg').src = src;
+    document.getElementById('lightboxLabel').textContent = label;
+    overlay.classList.add('active');
 }
