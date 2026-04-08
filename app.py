@@ -155,6 +155,17 @@ GENERAL_HIKING_KEYWORDS = [
     'wild boar', 'monkey', 'snake', 'time', 'open', 'close', 'season'
 ]
 
+# 非香港地點關鍵詞（快速拒絕）
+NON_HK_LOCATION_KEYWORDS = [
+    '日本', '台灣', '台灣', '中國', '韓國', '泰國', '新加坡', '馬來西亞', '越南', '菲律賓',
+    '美國', '英國', '法國', '德國', '澳洲', '紐西蘭', '加拿大', '意大利', '西班牙',
+    'japan', 'taiwan', 'china', 'korea', 'thailand', 'singapore', 'malaysia',
+    'vietnam', 'philippines', 'usa', 'uk', 'france', 'germany', 'australia',
+    'new zealand', 'canada', 'italy', 'spain', 'europe', 'america',
+    '富士山', '阿爾卑斯', '喜馬拉雅', '黃山', '泰山', '玉山',
+    'fuji', 'alps', 'himalaya', 'mount fuji'
+]
+
 # 明顯非行山問題的關鍵詞（快速拒絕，不需要 AI 判斷）
 CLEARLY_IRRELEVANT_KEYWORDS = [
     '股票', '投資', '理財', 'stocks', 'investment', '基金', 'fund',
@@ -198,14 +209,64 @@ def detect_language(text):
         return 'en'
     return 'zh'
 
+def ai_location_is_hk(user_msg):
+    """
+    當 keyword 偵測到疑似非香港地點時，用 AI 二次確認。
+    返回: (is_non_hk: bool, reason: str)
+    - True  = 確認係非香港地點，應拒絕
+    - False = 其實係香港地點（例如路線名稱碰巧含關鍵詞），應放行
+    """
+    prompt = (
+        "你是一個地點分類器。判斷用戶的問題是否在詢問香港以外的地點的行山路線或戶外活動。\n"
+        "注意：有些香港行山徑的名稱可能包含其他地名字眼（例如『日本城附近』、『韓國街』等地名），"
+        "這些仍屬香港地點，不應視為非香港。\n"
+        "只輸出 JSON，包含兩個欄位：'is_non_hk' (boolean) 和 'reason' (string)。\n"
+        "'is_non_hk' 為 true：用戶明確詢問香港以外地點（如日本、台灣、歐洲等）的行山路線。\n"
+        "'is_non_hk' 為 false：用戶詢問香港境內的事情，或問題與地點無關。\n"
+        f"用戶問題：{user_msg}"
+    )
+    try:
+        resp = requests.post(
+            'https://api.deepseek.com/chat/completions',
+            headers={'Content-Type': 'application/json', 'Authorization': f'Bearer {API_KEY}'},
+            json={
+                'model': 'deepseek-chat',
+                'messages': [
+                    {'role': 'system', 'content': '你只負責判斷地點是否屬於香港，並用 JSON 回覆。'},
+                    {'role': 'user', 'content': prompt}
+                ],
+                'response_format': {'type': 'json_object'},
+                'temperature': 0.0,
+                'max_tokens': 150
+            },
+            timeout=20
+        )
+        if resp.status_code == 200:
+            content = resp.json().get('choices', [{}])[0].get('message', {}).get('content', '')
+            result = json.loads(content)
+            is_non_hk = result.get('is_non_hk', False)
+            reason = result.get('reason', '')
+            print(f"[AILocationCheck] is_non_hk={is_non_hk}, reason={reason}")
+            return is_non_hk, reason
+    except Exception as e:
+        print(f"[AILocationCheck] 錯誤: {e}")
+    # 出錯時保守放行，避免誤殺
+    return False, "AI 地點判斷失敗，保守放行"
+
 def quick_keyword_filter(user_msg):
     """
     快速關鍵詞過濾
-    返回: 'hiking' (行山相關), 'irrelevant' (明顯無關), 'uncertain' (不確定，需要 AI 判斷)
+    返回: 'hiking' (行山相關), 'irrelevant' (明顯無關), 'non_hk_suspected' (疑似非香港，需 AI 確認), 'uncertain'
     """
     msg_lower = user_msg.lower()
-    
-    # 首先檢查是否為明顯非行山問題
+
+    # 首先檢查是否為非香港地點（只標記為疑似，交由 AI 確認）
+    for keyword in NON_HK_LOCATION_KEYWORDS:
+        if keyword in msg_lower:
+            print(f"[QuickFilter] 疑似非香港地點關鍵詞: {keyword}，交由 AI 確認")
+            return 'non_hk_suspected'
+
+    # 檢查是否為明顯非行山問題
     for keyword in CLEARLY_IRRELEVANT_KEYWORDS:
         if keyword in msg_lower:
             print(f"[QuickFilter] 檢測到明顯無關關鍵詞: {keyword}")
@@ -246,6 +307,7 @@ def ai_relevance_judgment(user_msg, lang):
             "   - Specific trails (e.g., MacLehose Trail, Dragon's Back)\n"
             "   - Country parks, scenic views, outdoor activities\n"
             "3. 'relevant' should be false if the question is about:\n"
+            "   - Hiking trails or locations OUTSIDE of Hong Kong (e.g. Japan, Taiwan, Europe)\n"
             "   - Coding, programming, technology\n"
             "   - Politics, finance, shopping, entertainment\n"
             "   - Food, restaurants, movies, games\n"
@@ -268,6 +330,7 @@ def ai_relevance_judgment(user_msg, lang):
             "   - 特定路線（如麥理浩徑、龍脊）\n"
             "   - 郊野公園、風景、戶外活動\n"
             "3. 'relevant' 為 false 的情況：\n"
+            "   - 香港以外地點的行山路線（例如日本、台灣、歐洲等）\n"
             "   - 程式碼、程式設計、科技問題\n"
             "   - 政治、金融、購物、娛樂\n"
             "   - 美食、餐廳、電影、遊戲\n"
@@ -340,6 +403,18 @@ def is_hiking_related(user_msg, lang='zh'):
     if filter_result == 'hiking':
         return True, "快速關鍵詞匹配：檢測到行山相關詞彙", "keyword"
     
+    if filter_result == 'non_hk_suspected':
+        # keyword 疑似非香港，交由 AI 二次確認
+        print(f"[Relevance] 疑似非香港地點，啟用 AI 地點確認...")
+        is_non_hk, location_reason = ai_location_is_hk(user_msg)
+        if is_non_hk:
+            return False, f"AI 地點確認：{location_reason}", "non_hk"
+        else:
+            print(f"[Relevance] AI 確認其實係香港地點，放行")
+            # 放行後繼續用 AI 判斷行山相關性
+            is_relevant, reason = ai_relevance_judgment(user_msg, lang)
+            return (True, f"AI 判斷：{reason}", "ai") if is_relevant else (False, f"AI 判斷：{reason}", "ai")
+
     if filter_result == 'irrelevant':
         return False, "快速關鍵詞匹配：檢測到明顯無關詞彙", "keyword"
     
@@ -354,6 +429,19 @@ def is_hiking_related(user_msg, lang='zh'):
 
 def generate_rejection_response(lang, reason, method_used):
     """生成拒絕回答的回應，根據判斷方法提供不同回應"""
+    if method_used == "non_hk":
+        if lang == 'en':
+            return (
+                "I'm a Hong Kong hiking assistant and can only provide information about "
+                "hiking trails in Hong Kong. I'm unable to assist with trails or locations "
+                "outside of Hong Kong. Feel free to ask me about Hong Kong's amazing trails!"
+            )
+        else:
+            return (
+                "我是專注於香港行山的智能助手，只能提供香港境內的行山路線資訊。"
+                "我無法協助查詢香港以外的地點或路線。"
+                "歡迎詢問我關於香港行山路線的問題！"
+            )
     if method_used == "keyword":
         if lang == 'en':
             return (
