@@ -129,7 +129,7 @@ function restoreConversation() {
             } else {
                 const aiMessage = document.createElement('div');
                 aiMessage.className = "message message-ai";
-                aiMessage.innerHTML = `<div class="message-bubble">${msg.content}</div>`;
+                aiMessage.innerHTML = `<div class="message-bubble">${marked.parse(msg.content)}</div>`;
                 chatMessages.appendChild(aiMessage);
             }
         }
