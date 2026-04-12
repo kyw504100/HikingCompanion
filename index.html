@@ -337,6 +337,7 @@
                     <button data-lang="zh" class="lang-btn px-3 py-1 rounded text-sm font-medium hover:bg-gray-100 transition">中文</button>
                     <button data-lang="en" class="lang-btn px-3 py-1 rounded text-sm font-medium hover:bg-gray-100 transition">English</button>
                 </div>
+                <a href="/forum/forum.html" class="block px-5 py-2 text-sm font-semibold rounded-full transition hover:scale-105" style="color:#667eea;border:2px solid #667eea;" data-i18n="index.forum_nav">論壇</a>
                 <a class="block rounded-full bg-gradient-to-r from-purple-600 to-indigo-600 px-8 py-3 text-sm font-medium text-white transition hover:scale-105 shadow-lg" href="#" onclick="checkLoginAndRedirect(event)" data-i18n="index.cta">🚀 立即使用</a>
                 <div class="relative" style="position: relative;">
                     <div id="userAvatar" class="user-avatar" onclick="toggleUserMenuClick(event)"></div>
@@ -407,6 +408,32 @@
         </div>
     </section>
     
+    <!-- Community / Forum Section -->
+    <section style="background: white; padding: 80px 20px;">
+        <div style="max-width: 1100px; margin: 0 auto; text-align: center;">
+            <h2 style="font-size: 2.2em; font-weight: 700; color: #333; margin-bottom: 12px;" data-i18n="index.community_title">🗣️ 行山同好社群</h2>
+            <p style="font-size: 1.1em; color: #666; margin-bottom: 50px;" data-i18n="index.community_subtitle">與其他行山愛好者交流心得、分享路線、互相解答疑問</p>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px; margin-bottom: 44px;">
+                <div style="background: #f7f9fc; border-radius: 16px; padding: 32px 24px; text-align: center;">
+                    <div style="font-size: 2.8em; margin-bottom: 14px;">📝</div>
+                    <div style="font-size: 1.15em; font-weight: 700; color: #333; margin-bottom: 10px;" data-i18n="index.community_card1_title">分享路線心得</div>
+                    <div style="font-size: 0.95em; color: #666; line-height: 1.6;" data-i18n="index.community_card1_desc">發表你的行山遊記，讓其他人了解路線的實際情況</div>
+                </div>
+                <div style="background: #f7f9fc; border-radius: 16px; padding: 32px 24px; text-align: center;">
+                    <div style="font-size: 2.8em; margin-bottom: 14px;">❓</div>
+                    <div style="font-size: 1.15em; font-weight: 700; color: #333; margin-bottom: 10px;" data-i18n="index.community_card2_title">互相解答問題</div>
+                    <div style="font-size: 0.95em; color: #666; line-height: 1.6;" data-i18n="index.community_card2_desc">有疑問？在論壇發問，讓有經驗的行山人為你解答</div>
+                </div>
+                <div style="background: #f7f9fc; border-radius: 16px; padding: 32px 24px; text-align: center;">
+                    <div style="font-size: 2.8em; margin-bottom: 14px;">💬</div>
+                    <div style="font-size: 1.15em; font-weight: 700; color: #333; margin-bottom: 10px;" data-i18n="index.community_card3_title">回覆與討論</div>
+                    <div style="font-size: 0.95em; color: #666; line-height: 1.6;" data-i18n="index.community_card3_desc">在帖子下留言、回覆特定用戶，與同好深入交流</div>
+                </div>
+            </div>
+            <a href="/forum/forum.html" style="display: inline-block; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 16px 44px; border-radius: 50px; font-size: 1.1em; font-weight: 700; text-decoration: none; transition: all 0.3s; box-shadow: 0 8px 20px rgba(102,126,234,0.35);" onmouseover="this.style.transform='translateY(-3px)';this.style.boxShadow='0 12px 30px rgba(102,126,234,0.45)'" onmouseout="this.style.transform='';this.style.boxShadow='0 8px 20px rgba(102,126,234,0.35)'" data-i18n="index.community_cta">進入論壇</a>
+        </div>
+    </section>
+
     <section class="stats-section">
         <h2 style="font-size: 2.5em; font-weight: 700; color: #333; margin-bottom: 50px;" data-i18n="index.stats_title">我們的成果</h2>
         <div class="stats-container">

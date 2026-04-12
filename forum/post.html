@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>帖子 - HK Hiking 論壇</title>
+    <link href="/styles/tailwind.css" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f7f9fc; min-height: 100vh; }
+
+        /* Header */
+        .forum-header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 0 30px; height: 64px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 10px rgba(0,0,0,0.15); }
+        .header-left { display: flex; align-items: center; gap: 14px; }
+        .back-btn { width: 36px; height: 36px; background: rgba(255,255,255,0.2); border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; border: none; transition: all 0.2s; }
+        .back-btn:hover { background: rgba(255,255,255,0.35); transform: scale(1.08); }
+        .header-title { font-size: 18px; font-weight: 700; }
+        .header-right { display: flex; align-items: center; gap: 12px; position: relative; }
+        .lang-btn { cursor: pointer; padding: 4px 12px; border-radius: 20px; background: rgba(255,255,255,0.2); color: white; border: none; font-size: 13px; transition: all 0.2s; }
+        .lang-btn:hover { background: rgba(255,255,255,0.35); }
+        .user-profile-btn { width: 36px; height: 36px; background: rgba(255,255,255,0.2); border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; border: none; transition: all 0.2s; }
+        .user-profile-btn:hover { background: rgba(255,255,255,0.35); transform: scale(1.08); }
+        .user-menu { position: absolute; right: 0; top: calc(100% + 10px); background: white; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.15); min-width: 200px; overflow: hidden; z-index: 200; }
+        .user-menu-item { display: flex; align-items: center; gap: 10px; padding: 12px 16px; color: #333; text-decoration: none; font-size: 14px; cursor: pointer; border: none; background: none; width: 100%; text-align: left; transition: background 0.15s; }
+        .user-menu-item:hover { background: #f7f9fc; }
+        .user-menu-item.danger { color: #e74c3c; border-top: 1px solid #f0f0f0; }
+        .user-menu-item.danger:hover { background: #fff5f5; }
+        .user-menu-header { padding: 14px 16px; border-bottom: 1px solid #f0f0f0; display: flex; align-items: center; gap: 10px; }
+        .user-avatar-sm { width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg, #667eea, #764ba2); display: flex; align-items: center; justify-content: center; color: white; font-weight: 700; font-size: 15px; flex-shrink: 0; }
+
+        /* Layout */
+        .page-container { max-width: 760px; margin: 0 auto; padding: 28px 20px 60px; }
+
+        /* Post detail */
+        .post-detail { background: white; border-radius: 16px; padding: 28px; box-shadow: 0 2px 10px rgba(0,0,0,0.07); margin-bottom: 24px; position: relative; }
+        .post-detail-meta { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+        .author-icon { width: 46px; height: 46px; border-radius: 50%; background: linear-gradient(135deg, #667eea, #764ba2); display: flex; align-items: center; justify-content: center; color: white; font-weight: 700; font-size: 19px; flex-shrink: 0; }
+        .author-info { flex: 1; }
+        .author-name { font-size: 15px; font-weight: 700; color: #333; }
+        .post-time { font-size: 12px; color: #aaa; margin-top: 2px; }
+        .post-tag { font-size: 11px; padding: 3px 12px; border-radius: 10px; font-weight: 600; }
+        .tag-問題 { background: #fff3cd; color: #856404; }
+        .tag-分享 { background: #d1ecf1; color: #0c5460; }
+        .tag-推薦 { background: #d4edda; color: #155724; }
+        .tag-一般 { background: #e2e3e5; color: #383d41; }
+        .post-detail-title { font-size: 22px; font-weight: 800; color: #1a1a1a; margin-bottom: 14px; line-height: 1.4; }
+        .post-detail-content { font-size: 15px; color: #444; line-height: 1.8; white-space: pre-wrap; }
+        .delete-post-btn { background: none; border: none; color: #e74c3c; cursor: pointer; font-size: 13px; padding: 6px 12px; border-radius: 8px; transition: all 0.2s; margin-left: auto; display: flex; align-items: center; gap: 6px; }
+        .delete-post-btn:hover { background: #fee; }
+
+        /* Comments section */
+        .comments-section { background: white; border-radius: 16px; padding: 24px; box-shadow: 0 2px 10px rgba(0,0,0,0.07); }
+        .comments-title { font-size: 17px; font-weight: 700; color: #333; margin-bottom: 20px; padding-bottom: 14px; border-bottom: 2px solid #f0f0f0; }
+
+        /* Comment item */
+        .comment-item { display: flex; gap: 12px; margin-bottom: 16px; }
+        .comment-item.is-reply { margin-left: 54px; margin-top: 8px; margin-bottom: 8px; }
+        .comment-avatar { width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, #667eea, #764ba2); display: flex; align-items: center; justify-content: center; color: white; font-weight: 700; font-size: 15px; flex-shrink: 0; }
+        .comment-avatar.reply-avatar { background: linear-gradient(135deg, #f093fb, #f5576c); }
+        .comment-body { flex: 1; }
+        .comment-header { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; flex-wrap: wrap; }
+        .comment-author { font-size: 13px; font-weight: 700; color: #333; }
+        .comment-time { font-size: 12px; color: #bbb; }
+        .reply-badge { font-size: 11px; color: #667eea; background: #eef0ff; padding: 2px 8px; border-radius: 8px; }
+        .comment-text { font-size: 14px; color: #444; line-height: 1.7; background: #f7f9fc; padding: 10px 14px; border-radius: 10px; border-left: 3px solid #e0e0e0; }
+        .comment-item.is-reply .comment-text { border-left-color: #667eea; background: #f0f4ff; }
+        .reply-btn { margin-top: 6px; font-size: 12px; color: #667eea; background: none; border: none; cursor: pointer; padding: 2px 0; font-weight: 600; }
+        .reply-btn:hover { text-decoration: underline; }
+        .show-replies-btn { margin-top: 8px; font-size: 12px; color: #667eea; background: none; border: none; cursor: pointer; padding: 4px 8px; font-weight: 600; border-radius: 6px; transition: background 0.2s; }
+        .show-replies-btn:hover { background: #eef0ff; }
+
+        /* Reply input inline */
+        .reply-input-box { margin-left: 54px; margin-bottom: 16px; display: flex; gap: 10px; align-items: flex-start; }
+        .reply-input-box textarea { flex: 1; padding: 10px 14px; border: 2px solid #667eea; border-radius: 10px; font-size: 14px; font-family: inherit; outline: none; resize: none; background: #f0f4ff; }
+        .reply-input-box .btn-reply-send { padding: 10px 18px; background: linear-gradient(135deg, #667eea, #764ba2); color: white; border: none; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+        .reply-input-box .btn-reply-send:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(102,126,234,0.4); }
+        .reply-input-box .btn-reply-cancel { padding: 10px 14px; background: #f0f0f0; color: #555; border: none; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; }
+        .reply-input-box .btn-reply-cancel:hover { background: #e0e0e0; }
+
+        /* Main comment input */
+        .comment-input-area { margin-top: 24px; padding-top: 20px; border-top: 2px solid #f0f0f0; }
+        .comment-input-area label { font-size: 14px; font-weight: 700; color: #333; display: block; margin-bottom: 10px; }
+        .comment-input-row { display: flex; gap: 12px; align-items: flex-start; }
+        .comment-input-row textarea { flex: 1; padding: 12px 16px; border: 2px solid #e0e0e0; border-radius: 12px; font-size: 14px; font-family: inherit; outline: none; resize: none; transition: border-color 0.2s; }
+        .comment-input-row textarea:focus { border-color: #667eea; }
+        .btn-comment { padding: 12px 22px; background: linear-gradient(135deg, #667eea, #764ba2); color: white; border: none; border-radius: 12px; font-size: 14px; font-weight: 700; cursor: pointer; transition: all 0.2s; white-space: nowrap; }
+        .btn-comment:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(102,126,234,0.4); }
+
+        /* Divider between top-level comments */
+        .comment-divider { border: none; border-top: 1px solid #f0f0f0; margin: 12px 0 16px; }
+
+        /* Modal */
+        .hk-modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; z-index: 2000; opacity: 0; transition: opacity 0.25s; pointer-events: none; }
+        .hk-modal-overlay.active { opacity: 1; pointer-events: all; }
+        .hk-modal { background: white; border-radius: 20px; padding: 36px 32px 28px; max-width: 360px; width: 90%; box-shadow: 0 24px 60px rgba(0,0,0,0.25); transform: translateY(20px) scale(0.97); transition: transform 0.25s; text-align: center; }
+        .hk-modal-overlay.active .hk-modal { transform: translateY(0) scale(1); }
+        .hk-modal-icon { font-size: 52px; margin-bottom: 14px; }
+        .hk-modal-title { font-size: 20px; font-weight: 700; color: #222; margin-bottom: 8px; }
+        .hk-modal-msg { font-size: 14px; color: #666; line-height: 1.6; margin-bottom: 24px; }
+        .hk-modal-actions { display: flex; gap: 10px; }
+        .hk-modal-btn { flex: 1; padding: 12px; border-radius: 10px; font-size: 15px; font-weight: 600; border: none; cursor: pointer; transition: all 0.2s; text-decoration: none; display: inline-block; text-align: center; }
+        .hk-modal-btn.cancel { background: #f0f0f0; color: #555; }
+        .hk-modal-btn.cancel:hover { background: #e0e0e0; }
+        .hk-modal-btn.confirm { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+        .hk-modal-btn.confirm:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(102,126,234,0.4); }
+        .hk-modal-btn.danger { background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%); color: white; }
+        .hk-modal-btn.danger:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(238,90,36,0.4); }
+        .hk-modal-btn.primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+        .hk-modal-btn.primary:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(102,126,234,0.4); }
+    </style>
+</head>
+<body>
+
+<!-- Confirm Modal (logout / delete account) -->
+<div class="hk-modal-overlay" id="confirmModal">
+    <div class="hk-modal">
+        <div class="hk-modal-icon" id="confirmModalIcon"></div>
+        <div class="hk-modal-title" id="confirmModalTitle"></div>
+        <div class="hk-modal-msg" id="confirmModalMsg"></div>
+        <div class="hk-modal-actions">
+            <button class="hk-modal-btn cancel" id="confirmModalCancel"></button>
+            <button class="hk-modal-btn" id="confirmModalConfirm"></button>
+        </div>
+    </div>
+</div>
+
+<!-- Custom Modal for Delete Confirmation -->
+<div class="hk-modal-overlay" id="deleteModal">
+    <div class="hk-modal">
+        <div class="hk-modal-icon">🗑️</div>
+        <div class="hk-modal-title" id="deleteModalTitle">刪除帖子</div>
+        <div class="hk-modal-msg" id="deleteModalMsg">確定要刪除這個帖子嗎？此操作無法復原。</div>
+        <div class="hk-modal-actions">
+            <button class="hk-modal-btn cancel" id="deleteModalCancel">取消</button>
+            <button class="hk-modal-btn confirm" id="deleteModalConfirm">刪除</button>
+        </div>
+    </div>
+</div>
+
+<!-- Login Required Modal -->
+<div class="hk-modal-overlay" id="loginModal">
+    <div class="hk-modal">
+        <div class="hk-modal-icon">🔒</div>
+        <div class="hk-modal-title" id="loginModalTitle">需要登入</div>
+        <div class="hk-modal-msg" id="loginModalMsg">請先登入或註冊帳號，才能參與討論</div>
+        <div class="hk-modal-actions">
+            <button class="hk-modal-btn cancel" id="loginModalCancel">取消</button>
+            <a href="/auth/login.html" class="hk-modal-btn primary" id="loginModalConfirm">🔑 登入 / 註冊</a>
+        </div>
+    </div>
+</div>
+
+<!-- Header -->
+<header class="forum-header">
+    <div class="header-left">
+        <button class="back-btn" onclick="window.location.href='/forum/forum.html'">
+            <svg width="18" height="18" fill="white" viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+        </button>
+        <span class="header-title" id="headerTitle">🗣️ 行山論壇</span>
+    </div>
+    <div class="header-right">
+        <div class="lang-btn" data-lang="zh" onclick="switchLang('zh')">中文</div>
+        <div class="lang-btn" data-lang="en" onclick="switchLang('en')">English</div>
+        <button class="user-profile-btn" id="userBtn" onclick="toggleUserMenu(event)">
+            <svg width="18" height="18" fill="white" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+        </button>
+        <div class="user-menu hidden" id="userMenu"></div>
+    </div>
+</header>
+
+<div class="page-container">
+    <div id="postDetail"></div>
+    <div class="comments-section" id="commentsSection" style="display:none;">
+        <div class="comments-title" id="commentsTitle">💬 留言</div>
+        <div id="commentsList"></div>
+        <div class="comment-input-area">
+            <label id="writeCommentLabel">發表留言</label>
+            <div class="comment-input-row">
+                <textarea id="commentInput" rows="3" placeholder="分享你的想法..."></textarea>
+                <button class="btn-comment" onclick="submitComment()" id="sendCommentBtn">發送</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="/src/i18n.js"></script>
+<script src="/src/auth.js"></script>
+<script src="/src/forum.js"></script>
+<script>
+    const params = new URLSearchParams(location.search);
+    const postId = params.get('id');
+    let activeReplyId = null;
+    let isMenuPinned = false;
+    
+    // Track expanded replies state for each comment
+    let expandedReplies = {};
+
+    function getLang() { return window.i18n ? window.i18n.getCurrentLanguage() : 'zh'; }
+    function t(key) { return window.i18n ? window.i18n.t(key) : key; }
+
+    function switchLang(lang) {
+        if (window.i18n) { window.i18n.setLanguage(lang); }
+        applyI18n();
+        refreshCommentsOnly(); // Only refresh comments, not full page
+    }
+
+    function applyI18n() {
+        document.getElementById('headerTitle').textContent = t('forum.title');
+        document.getElementById('writeCommentLabel').textContent = t('post.write_comment');
+        document.getElementById('commentInput').placeholder = t('post.comment_placeholder');
+        document.getElementById('sendCommentBtn').textContent = t('post.send_btn');
+        document.getElementById('loginModalTitle').textContent = t('forum.login_required_title');
+        document.getElementById('loginModalMsg').textContent = t('forum.login_required_msg');
+        document.getElementById('loginModalCancel').textContent = t('forum.btn_cancel');
+        document.getElementById('loginModalConfirm').textContent = t('forum.login_btn') + ' / ' + t('forum.signup_btn');
+        document.getElementById('deleteModalTitle').textContent = t('post.delete_title');
+        document.getElementById('deleteModalMsg').textContent = t('post.delete_msg');
+        document.getElementById('deleteModalCancel').textContent = t('modal.cancel');
+        document.getElementById('deleteModalConfirm').textContent = t('post.delete_confirm');
+    }
+
+    function timeAgo(iso) {
+        const diff = Date.now() - new Date(iso).getTime();
+        const m = Math.floor(diff / 60000);
+        const lang = getLang();
+        if (m < 1) return t('post.just_now');
+        if (m < 60) return `${m} ${t('post.minutes_ago')}`;
+        const h = Math.floor(m / 60);
+        if (h < 24) return `${h} ${t('post.hours_ago')}`;
+        return `${Math.floor(h / 24)} ${t('post.days_ago')}`;
+    }
+
+    function renderPost() {
+        const post = getPost(postId);
+        if (!post) {
+            document.getElementById('postDetail').innerHTML = `<p style="text-align:center;color:#aaa;padding:40px">${t('post.not_found')}</p>`;
+            return;
+        }
+
+        document.title = post.title + ' - HK Hiking 論壇';
+
+        const currentUser = getCurrentUser();
+        const isAuthor = currentUser && currentUser.username === post.author;
+        const deleteButton = isAuthor ? `<button class="delete-post-btn" onclick="openDeleteModal()"> ${t('post.delete_post_btn')}</button>` : '';
+
+        document.getElementById('postDetail').innerHTML = `
+            <div class="post-detail">
+                <div class="post-detail-meta">
+                    <div class="author-icon">${escapeHtml(post.author.charAt(0).toUpperCase())}</div>
+                    <div class="author-info">
+                        <div class="author-name">${escapeHtml(post.author)}</div>
+                        <div class="post-time">${timeAgo(post.createdAt)}</div>
+                    </div>
+                    <span class="post-tag tag-${post.tag}">${post.tag}</span>
+                    ${deleteButton}
+                </div>
+                <div class="post-detail-title">${escapeHtml(post.title)}</div>
+                <div class="post-detail-content">${escapeHtml(post.content)}</div>
+            </div>
+        `;
+
+        renderComments(post);
+        document.getElementById('commentsSection').style.display = 'block';
+    }
+
+    function buildTree(comments) {
+        // Deep clone to avoid mutating localStorage data
+        const map = {};
+        const cloned = comments.map(c => ({ ...c, children: [] }));
+        cloned.forEach(c => { map[c.id] = c; });
+        const roots = [];
+        cloned.forEach(c => {
+            if (c.replyTo && map[c.replyTo.commentId]) {
+                map[c.replyTo.commentId].children.push(c);
+            } else if (!c.replyTo) {
+                roots.push(c);
+            } else {
+                roots.push(c); // orphan fallback
+            }
+        });
+        return roots;
+    }
+
+    function renderComments(post) {
+        const comments = post.comments || [];
+        document.getElementById('commentsTitle').textContent = `${t('post.comments_label')} (${comments.length})`;
+        const roots = buildTree(comments);
+        const html = roots.length
+            ? roots.map((c, i) => renderNode(c, 0) + (i < roots.length - 1 ? '<hr class="comment-divider">' : '')).join('')
+            : `<p style="color:#aaa;font-size:14px;text-align:center;padding:20px 0">${t('post.no_comments')}</p>`;
+        document.getElementById('commentsList').innerHTML = html;
+    }
+
+    // Recursively render a comment node and its children
+    function renderNode(node, depth) {
+        const isReply = depth > 0;
+        const indent = depth * 46; // px indent per level
+        const replyBadge = node.replyTo ? `<span class="reply-badge">${t('post.reply_to')} ${escapeHtml(node.replyTo.author)}</span>` : '';
+        const avatarClass = isReply ? 'comment-avatar reply-avatar' : 'comment-avatar';
+
+        let html = `
+            <div style="margin-left:${indent}px;" id="comment_${node.id}">
+                <div class="comment-item">
+                    <div class="${avatarClass}">${escapeHtml(node.author.charAt(0).toUpperCase())}</div>
+                    <div class="comment-body">
+                        <div class="comment-header">
+                            <span class="comment-author">${escapeHtml(node.author)}</span>
+                            <span class="comment-time">${timeAgo(node.createdAt)}</span>
+                            ${replyBadge}
+                        </div>
+                        <div class="comment-text" style="${isReply ? 'border-left-color:#667eea;background:#f0f4ff;' : ''}">${escapeHtml(node.content)}</div>
+                        <button class="reply-btn" onclick="toggleReplyBox('${node.id}', '${escapeHtml(node.author)}')">${t('post.reply_btn')}</button>
+                    </div>
+                </div>
+                <div id="replyBox_${node.id}"></div>
+        `;
+
+        if (node.children.length > 0) {
+            const isExpanded = expandedReplies[node.id] || false;
+            const count = countDescendants(node);
+            const toggleText = isExpanded ? t('post.hide_replies') : `${count} ${t('post.show_replies')}`;
+            html += `
+                <div style="margin-left:46px;">
+                    <button class="show-replies-btn" onclick="toggleReplies('${node.id}')">${toggleText}</button>
+                    <div id="repliesContainer_${node.id}" style="display:${isExpanded ? 'block' : 'none'}">
+                        ${node.children.map(child => renderNode(child, 0)).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        html += `</div>`;
+        return html;
+    }
+
+    function countDescendants(node) {
+        let count = node.children.length;
+        node.children.forEach(c => { count += countDescendants(c); });
+        return count;
+    }
+
+    function toggleReplies(commentId) {
+        expandedReplies[commentId] = !expandedReplies[commentId];
+        const container = document.getElementById(`repliesContainer_${commentId}`);
+        const button = document.querySelector(`[onclick="toggleReplies('${commentId}')"]`);
+        if (!container || !button) return;
+        const count = container.querySelectorAll('.comment-item').length;
+        if (expandedReplies[commentId]) {
+            container.style.display = 'block';
+            button.textContent = t('post.hide_replies');
+        } else {
+            container.style.display = 'none';
+            button.textContent = `${count} ${t('post.show_replies')}`;
+        }
+    }
+
+    function refreshCommentsOnly() {
+        const post = getPost(postId);
+        if (post) renderComments(post);
+    }
+
+    function toggleReplyBox(commentId, authorName) {
+        if (!isLoggedIn()) {
+            document.getElementById('loginModal').classList.add('active');
+            return;
+        }
+        
+        // Close previous reply box
+        if (activeReplyId && activeReplyId !== commentId) {
+            const prevBox = document.getElementById(`replyBox_${activeReplyId}`);
+            if (prevBox) prevBox.innerHTML = '';
+        }
+        
+        const box = document.getElementById(`replyBox_${commentId}`);
+        if (!box) return;
+        
+        // If clicking the same comment, close it
+        if (activeReplyId === commentId) {
+            box.innerHTML = '';
+            activeReplyId = null;
+            return;
+        }
+        
+        activeReplyId = commentId;
+        box.innerHTML = `
+            <div class="reply-input-box">
+                <textarea id="replyInput_${commentId}" rows="2" placeholder="${t('post.reply_placeholder')}${escapeHtml(authorName)}..."></textarea>
+                <button class="btn-reply-send" onclick="submitReply('${commentId}', '${escapeHtml(authorName)}')">${t('post.reply_send')}</button>
+                <button class="btn-reply-cancel" onclick="cancelReply('${commentId}')">${t('post.reply_cancel')}</button>
+            </div>
+        `;
+        const textarea = document.getElementById(`replyInput_${commentId}`);
+        if (textarea) textarea.focus();
+    }
+
+    function cancelReply(commentId) {
+        const box = document.getElementById(`replyBox_${commentId}`);
+        if (box) box.innerHTML = '';
+        activeReplyId = null;
+    }
+
+    function submitReply(commentId, authorName) {
+        const input = document.getElementById(`replyInput_${commentId}`);
+        if (!input) return;
+        const content = input.value.trim();
+        if (!content) return;
+        addComment(postId, content, { commentId, author: authorName });
+        activeReplyId = null;
+        expandedReplies[commentId] = true;
+        refreshCommentsOnly();
+    }
+
+    function submitComment() {
+        if (!isLoggedIn()) {
+            document.getElementById('loginModal').classList.add('active');
+            return;
+        }
+        
+        const input = document.getElementById('commentInput');
+        const content = input.value.trim();
+        if (!content) return;
+        
+        addComment(postId, content, null);
+        input.value = '';
+        // Refresh only the comments section
+        const post = getPost(postId);
+        if (post) {
+            renderComments(post);
+        }
+    }
+
+    function openDeleteModal() {
+        document.getElementById('deleteModal').classList.add('active');
+    }
+
+    function closeDeleteModal() {
+        document.getElementById('deleteModal').classList.remove('active');
+    }
+
+    function confirmDeletePost() {
+        const success = deletePost(postId);
+        if (success) {
+            window.location.href = '/forum/forum.html';
+        } else {
+            alert('無法刪除帖子：只有作者可以刪除');
+        }
+        closeDeleteModal();
+    }
+
+    function escapeHtml(text) {
+        if (!text) return '';
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    function toggleUserMenu(e) {
+        e.stopPropagation();
+        isMenuPinned = !isMenuPinned;
+        document.getElementById('userMenu').classList.toggle('hidden', !isMenuPinned);
+    }
+
+    function showConfirmModal({ icon, title, msg, confirmText, confirmClass, onConfirm }) {
+        document.getElementById('confirmModalIcon').textContent = icon;
+        document.getElementById('confirmModalTitle').textContent = title;
+        document.getElementById('confirmModalMsg').textContent = msg;
+        const cancelBtn = document.getElementById('confirmModalCancel');
+        const confirmBtn = document.getElementById('confirmModalConfirm');
+        cancelBtn.textContent = t('modal.cancel');
+        confirmBtn.textContent = confirmText;
+        confirmBtn.className = `hk-modal-btn ${confirmClass}`;
+        const overlay = document.getElementById('confirmModal');
+        overlay.classList.add('active');
+        cancelBtn.onclick = () => overlay.classList.remove('active');
+        confirmBtn.onclick = () => { overlay.classList.remove('active'); onConfirm(); };
+    }
+
+    function handleLogout() {
+        showConfirmModal({
+            icon: '👋',
+            title: t('modal.logout_title'),
+            msg: t('modal.logout_msg'),
+            confirmText: t('modal.confirm_logout'),
+            confirmClass: 'confirm',
+            onConfirm: () => { logout(); window.location.href = '/index.html'; }
+        });
+    }
+
+    function handleDeleteAccount() {
+        showConfirmModal({
+            icon: '⚠️',
+            title: t('modal.delete_title'),
+            msg: t('modal.delete_msg'),
+            confirmText: t('modal.confirm_delete'),
+            confirmClass: 'danger',
+            onConfirm: () => {
+                showConfirmModal({
+                    icon: '🗑️',
+                    title: t('modal.delete_final_title'),
+                    msg: t('modal.delete_final_msg'),
+                    confirmText: t('modal.confirm_delete_final'),
+                    confirmClass: 'danger',
+                    onConfirm: () => { deleteAccount(); window.location.href = '/index.html'; }
+                });
+            }
+        });
+    }
+
+    function updateUserMenu() {
+        const menu = document.getElementById('userMenu');
+        const user = getCurrentUser();
+        const loggedInText = t('forum.logged_in');
+        const favoritesText = t('forum.favorites');
+        const logoutText = t('forum.logout');
+        const deleteText = t('common.delete_account');
+        const loginText = t('forum.login_btn');
+        const signupText = t('forum.signup_btn');
+        
+        if (user) {
+            menu.innerHTML = `
+                <div class="user-menu-header">
+                    <div class="user-avatar-sm">${escapeHtml(user.username.charAt(0).toUpperCase())}</div>
+                    <div><div style="font-weight:600;font-size:14px;color:#333">${escapeHtml(user.username)}</div><div style="font-size:12px;color:#999">${loggedInText}</div></div>
+                </div>
+                <a href="/favorites/favorites.html" class="user-menu-item">${favoritesText}</a>
+                <button class="user-menu-item danger" onclick="handleLogout()">${logoutText}</button>
+                <button class="user-menu-item danger" style="font-size:13px;border-top:none;" onclick="handleDeleteAccount()">🗑️ ${deleteText}</button>
+            `;
+        } else {
+            menu.innerHTML = `
+                <div style="padding:14px 16px;display:flex;flex-direction:column;gap:8px;">
+                    <a href="/auth/login.html" style="display:block;padding:10px;background:linear-gradient(135deg,#667eea,#764ba2);color:white;border-radius:8px;text-align:center;text-decoration:none;font-weight:600;font-size:14px;">🔑 ${loginText}</a>
+                    <a href="/auth/signup.html" style="display:block;padding:10px;background:#f7f9fc;color:#667eea;border-radius:8px;text-align:center;text-decoration:none;font-weight:600;font-size:14px;border:1px solid #e0e0e0;">✨ ${signupText}</a>
+                </div>
+            `;
+        }
+        const btn = document.getElementById('userBtn');
+        btn.onmouseenter = () => { if (!isMenuPinned) menu.classList.remove('hidden'); };
+        btn.parentElement.onmouseleave = () => { if (!isMenuPinned) menu.classList.add('hidden'); };
+    }
+
+    document.addEventListener('click', e => {
+        const menu = document.getElementById('userMenu');
+        const btn = document.getElementById('userBtn');
+        if (menu && btn && !menu.contains(e.target) && !btn.contains(e.target)) {
+            isMenuPinned = false;
+            menu.classList.add('hidden');
+        }
+    });
+
+    // Modal event listeners
+    document.getElementById('deleteModalCancel')?.addEventListener('click', closeDeleteModal);
+    document.getElementById('deleteModalConfirm')?.addEventListener('click', confirmDeletePost);
+    document.getElementById('loginModalCancel')?.addEventListener('click', () => {
+        document.getElementById('loginModal').classList.remove('active');
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+        if (!isLoggedIn()) {
+            window.location.href = '/forum/forum.html';
+            return;
+        }
+        seedDemoData();
+        applyI18n();
+        renderPost();
+        updateUserMenu();
+        
+        // Listen for language changes
+        window.addEventListener('languageChanged', () => {
+            applyI18n();
+            refreshCommentsOnly();
+            updateUserMenu();
+        });
+    });
+</script>
+</body>
+</html>

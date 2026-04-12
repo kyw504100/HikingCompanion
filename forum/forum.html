@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>行山論壇 - HK Hiking</title>
+    <link href="/styles/tailwind.css" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f7f9fc; min-height: 100vh; }
+
+        .forum-header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 0 30px; height: 64px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 10px rgba(0,0,0,0.15); }
+        .header-left { display: flex; align-items: center; gap: 14px; }
+        .back-btn { width: 36px; height: 36px; background: rgba(255,255,255,0.2); border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; border: none; transition: all 0.2s; }
+        .back-btn:hover { background: rgba(255,255,255,0.35); transform: scale(1.08); }
+        .header-title { font-size: 20px; font-weight: 700; }
+        .header-right { display: flex; align-items: center; gap: 12px; }
+        .lang-btn { cursor: pointer; padding: 4px 12px; border-radius: 20px; background: rgba(255,255,255,0.2); color: white; border: none; font-size: 13px; transition: all 0.2s; }
+        .lang-btn:hover { background: rgba(255,255,255,0.35); }
+        .user-profile-btn { width: 36px; height: 36px; background: rgba(255,255,255,0.2); border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; border: none; transition: all 0.2s; }
+        .user-profile-btn:hover { background: rgba(255,255,255,0.35); transform: scale(1.08); }
+        .user-menu { position: absolute; right: 0; top: calc(100% + 10px); background: white; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.15); min-width: 220px; overflow: hidden; }
+        .user-menu-item { display: flex; align-items: center; gap: 10px; padding: 12px 16px; color: #333; text-decoration: none; font-size: 14px; cursor: pointer; border: none; background: none; width: 100%; text-align: left; transition: background 0.15s; }
+        .user-menu-item:hover { background: #f7f9fc; }
+        .user-menu-item.danger { color: #e74c3c; border-top: 1px solid #f0f0f0; }
+        .user-menu-item.danger:hover { background: #fff5f5; }
+        .user-menu-header { padding: 14px 16px; border-bottom: 1px solid #f0f0f0; display: flex; align-items: center; gap: 10px; }
+        .user-avatar-sm { width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg, #667eea, #764ba2); display: flex; align-items: center; justify-content: center; color: white; font-weight: 700; font-size: 15px; flex-shrink: 0; }
+
+        .page-container { max-width: 860px; margin: 0 auto; padding: 30px 20px; }
+
+        .forum-banner { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 16px; padding: 28px 32px; color: white; margin-bottom: 28px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+        .banner-text h1 { font-size: 26px; font-weight: 700; margin-bottom: 6px; }
+        .banner-text p { font-size: 14px; opacity: 0.9; }
+        .new-post-btn { background: white; color: #667eea; border: none; padding: 12px 24px; border-radius: 10px; font-size: 15px; font-weight: 700; cursor: pointer; transition: all 0.2s; white-space: nowrap; flex-shrink: 0; }
+        .new-post-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,0.15); }
+
+        .tags-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+        .tag-filter { padding: 6px 16px; border-radius: 20px; border: 2px solid #e0e0e0; background: white; font-size: 13px; cursor: pointer; transition: all 0.2s; color: #555; font-weight: 500; }
+        .tag-filter:hover, .tag-filter.active { border-color: #667eea; background: #667eea; color: white; }
+
+        .posts-list { display: flex; flex-direction: column; gap: 14px; }
+        .post-card { background: white; border-radius: 14px; padding: 20px 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); cursor: pointer; transition: all 0.2s; border: 2px solid transparent; }
+        .post-card:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(102,126,234,0.15); border-color: #667eea33; }
+        .post-top { display: flex; align-items: flex-start; gap: 14px; }
+        .post-author-icon { width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(135deg, #667eea, #764ba2); display: flex; align-items: center; justify-content: center; color: white; font-weight: 700; font-size: 17px; flex-shrink: 0; }
+        .post-main { flex: 1; min-width: 0; }
+        .post-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
+        .post-author-name { font-size: 13px; font-weight: 600; color: #555; }
+        .post-time { font-size: 12px; color: #aaa; }
+        .post-tag { font-size: 11px; padding: 2px 10px; border-radius: 10px; font-weight: 600; }
+        .tag-問題, .tag-Question { background: #fff3cd; color: #856404; }
+        .tag-分享, .tag-Share { background: #d1ecf1; color: #0c5460; }
+        .tag-推薦, .tag-Recommend { background: #d4edda; color: #155724; }
+        .tag-一般, .tag-General { background: #e2e3e5; color: #383d41; }
+        .post-title { font-size: 17px; font-weight: 700; color: #222; margin-bottom: 8px; line-height: 1.4; }
+        .post-preview { font-size: 14px; color: #666; line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .post-footer { display: flex; align-items: center; gap: 16px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #f0f0f0; }
+        .post-stat { display: flex; align-items: center; gap: 5px; font-size: 13px; color: #888; }
+
+        .empty-state { text-align: center; padding: 60px 20px; color: #aaa; }
+        .empty-state .icon { font-size: 56px; margin-bottom: 14px; }
+        .empty-state p { font-size: 16px; }
+
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 1000; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+        .modal-overlay.active { opacity: 1; pointer-events: all; }
+        .modal-box { background: white; border-radius: 20px; padding: 32px; width: 90%; max-width: 560px; transform: translateY(20px); transition: transform 0.2s; }
+        .modal-overlay.active .modal-box { transform: translateY(0); }
+        .modal-box h2 { font-size: 20px; font-weight: 700; color: #222; margin-bottom: 20px; }
+        .form-group { margin-bottom: 16px; }
+        .form-group label { display: block; font-size: 13px; font-weight: 600; color: #555; margin-bottom: 6px; }
+        .form-group input, .form-group textarea, .form-group select { width: 100%; padding: 10px 14px; border: 2px solid #e0e0e0; border-radius: 10px; font-size: 14px; font-family: inherit; outline: none; transition: border-color 0.2s; resize: vertical; }
+        .form-group input:focus, .form-group textarea:focus, .form-group select:focus { border-color: #667eea; }
+        .modal-actions { display: flex; gap: 10px; margin-top: 20px; }
+        .btn-cancel { flex: 1; padding: 12px; border-radius: 10px; border: none; background: #f0f0f0; color: #555; font-size: 15px; font-weight: 600; cursor: pointer; }
+        .btn-cancel:hover { background: #e0e0e0; }
+        .btn-submit { flex: 2; padding: 12px; border-radius: 10px; border: none; background: linear-gradient(135deg, #667eea, #764ba2); color: white; font-size: 15px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+        .btn-submit:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(102,126,234,0.4); }
+
+        .hk-modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; z-index: 2000; opacity: 0; transition: opacity 0.25s; pointer-events: none; }
+        .hk-modal-overlay.active { opacity: 1; pointer-events: all; }
+        .hk-modal { background: white; border-radius: 20px; padding: 36px 32px 28px; max-width: 360px; width: 90%; box-shadow: 0 24px 60px rgba(0,0,0,0.25); transform: translateY(20px) scale(0.97); transition: transform 0.25s; text-align: center; }
+        .hk-modal-overlay.active .hk-modal { transform: translateY(0) scale(1); }
+        .hk-modal-icon { font-size: 52px; margin-bottom: 14px; }
+        .hk-modal-title { font-size: 20px; font-weight: 700; color: #222; margin-bottom: 8px; }
+        .hk-modal-msg { font-size: 14px; color: #666; line-height: 1.6; margin-bottom: 24px; }
+        .hk-modal-actions { display: flex; gap: 10px; }
+        .hk-modal-btn { flex: 1; padding: 12px; border-radius: 10px; font-size: 15px; font-weight: 600; border: none; cursor: pointer; transition: all 0.2s; text-decoration: none; display: inline-block; text-align: center; }
+        .hk-modal-btn.cancel { background: #f0f0f0; color: #555; }
+        .hk-modal-btn.cancel:hover { background: #e0e0e0; }
+        .hk-modal-btn.confirm { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+        .hk-modal-btn.confirm:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(102,126,234,0.4); }
+        .hk-modal-btn.danger { background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%); color: white; }
+        .hk-modal-btn.danger:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(238,90,36,0.4); }
+    </style>
+</head>
+<body>
+
+<div class="hk-modal-overlay" id="confirmModal">
+    <div class="hk-modal">
+        <div class="hk-modal-icon" id="confirmModalIcon"></div>
+        <div class="hk-modal-title" id="confirmModalTitle"></div>
+        <div class="hk-modal-msg" id="confirmModalMsg"></div>
+        <div class="hk-modal-actions">
+            <button class="hk-modal-btn cancel" id="confirmModalCancel"></button>
+            <button class="hk-modal-btn" id="confirmModalConfirm"></button>
+        </div>
+    </div>
+</div>
+
+<div class="hk-modal-overlay" id="loginModal">
+    <div class="hk-modal">
+        <div class="hk-modal-icon">🔒</div>
+        <div class="hk-modal-title" id="loginModalTitle">需要登入</div>
+        <div class="hk-modal-msg" id="loginModalMsg">請先登入或註冊帳號，才能進入帖子及參與討論</div>
+        <div class="hk-modal-actions">
+            <button class="hk-modal-btn cancel" id="loginModalCancel" onclick="document.getElementById('loginModal').classList.remove('active')">取消</button>
+            <a href="/auth/login.html" class="hk-modal-btn confirm" id="loginModalConfirm">🔑 登入 / 註冊</a>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="newPostModal">
+    <div class="modal-box">
+        <h2 id="modalHeading">✏️ 發表新帖子</h2>
+        <div class="form-group">
+            <label id="labelTitle">標題</label>
+            <input type="text" id="postTitle" maxlength="80">
+        </div>
+        <div class="form-group">
+            <label id="labelTag">分類</label>
+            <select id="postTag">
+                <option value="一般" id="optGeneral">一般</option>
+                <option value="問題" id="optQuestion">問題</option>
+                <option value="分享" id="optShare">分享</option>
+                <option value="推薦" id="optRecommend">推薦</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label id="labelContent">內容</label>
+            <textarea id="postContent" rows="5"></textarea>
+        </div>
+        <div class="modal-actions">
+            <button class="btn-cancel" id="btnCancel" onclick="closeNewPostModal()">取消</button>
+            <button class="btn-submit" id="btnSubmit" onclick="submitPost()">發表帖子</button>
+        </div>
+    </div>
+</div>
+
+<header class="forum-header">
+    <div class="header-left">
+        <button class="back-btn" onclick="window.location.href='/index.html'">
+            <svg width="18" height="18" fill="white" viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+        </button>
+        <span class="header-title" id="headerTitle">🗣️ 行山論壇</span>
+    </div>
+    <div class="header-right" style="position:relative; display:flex; align-items:center; gap:10px;">
+        <div style="display:flex;gap:6px;">
+            <button class="lang-btn" onclick="switchLang('zh')">中文</button>
+            <button class="lang-btn" onclick="switchLang('en')">English</button>
+        </div>
+        <button class="user-profile-btn" id="userBtn" onclick="toggleUserMenu(event)">
+            <svg width="18" height="18" fill="white" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+        </button>
+        <div class="user-menu hidden" id="userMenu"></div>
+    </div>
+</header>
+
+<div class="page-container">
+    <div class="forum-banner">
+        <div class="banner-text">
+            <h1 id="bannerTitle">🏔️ 行山同好論壇</h1>
+            <p id="bannerSubtitle">分享路線心得、交流行山技巧，與同好一起探索香港山野</p>
+        </div>
+        <button class="new-post-btn" id="newPostBtnEl" onclick="openNewPostModal()">✏️ 發表帖子</button>
+    </div>
+
+    <div class="tags-bar" id="tagsBar">
+        <button class="tag-filter active" data-tag-key="all" onclick="filterTag(this)">全部</button>
+        <button class="tag-filter" data-tag-key="question" onclick="filterTag(this)">❓ 問題</button>
+        <button class="tag-filter" data-tag-key="share" onclick="filterTag(this)">💬 分享</button>
+        <button class="tag-filter" data-tag-key="recommend" onclick="filterTag(this)">⭐ 推薦</button>
+        <button class="tag-filter" data-tag-key="general" onclick="filterTag(this)">📌 一般</button>
+    </div>
+
+    <div class="posts-list" id="postsList"></div>
+</div>
+
+<script src="/src/i18n.js"></script>
+<script src="/src/auth.js"></script>
+<script src="/src/forum.js"></script>
+<script>
+    // Tag value maps per language
+    const TAG_VALUES = {
+        zh: { all: '全部', question: '問題', share: '分享', recommend: '推薦', general: '一般' },
+        en: { all: 'All',  question: 'Question', share: 'Share', recommend: 'Recommend', general: 'General' }
+    };
+    // Canonical storage keys (always Chinese)
+    const TAG_STORAGE = { question: '問題', share: '分享', recommend: '推薦', general: '一般' };
+
+    let currentTagKey = 'all';
+    let isMenuPinned = false;
+
+    function getLang() { return window.i18n ? window.i18n.getCurrentLanguage() : 'zh'; }
+    function t(key) { return window.i18n ? window.i18n.t(key) : key; }
+
+    function switchLang(lang) {
+        if (window.i18n) { window.i18n.setLanguage(lang); }
+        applyI18n();
+    }
+
+    function timeAgo(iso) {
+        const diff = Date.now() - new Date(iso).getTime();
+        const m = Math.floor(diff / 60000);
+        const lang = getLang();
+        if (m < 1) return t('post.just_now');
+        if (m < 60) return lang === 'en' ? `${m} ${t('post.minutes_ago')}` : `${m} ${t('post.minutes_ago')}`;
+        const h = Math.floor(m / 60);
+        if (h < 24) return lang === 'en' ? `${h} ${t('post.hours_ago')}` : `${h} ${t('post.hours_ago')}`;
+        return lang === 'en' ? `${Math.floor(h/24)} ${t('post.days_ago')}` : `${Math.floor(h/24)} ${t('post.days_ago')}`;
+    }
+
+    function applyI18n() {
+        const lang = getLang();
+        const tv = TAG_VALUES[lang];
+        document.getElementById('headerTitle').textContent = t('forum.title');
+        document.getElementById('bannerTitle').textContent = t('forum.banner_title');
+        document.getElementById('bannerSubtitle').textContent = t('forum.banner_subtitle');
+        document.getElementById('newPostBtnEl').textContent = t('forum.new_post_btn');
+        document.getElementById('modalHeading').textContent = t('forum.modal_title');
+        document.getElementById('labelTitle').textContent = t('forum.modal_label_title');
+        document.getElementById('labelTag').textContent = t('forum.modal_label_tag');
+        document.getElementById('labelContent').textContent = t('forum.modal_label_content');
+        document.getElementById('postTitle').placeholder = t('forum.modal_title_placeholder');
+        document.getElementById('postContent').placeholder = t('forum.modal_content_placeholder');
+        document.getElementById('optGeneral').textContent = t('forum.tag_general');
+        document.getElementById('optQuestion').textContent = t('forum.tag_question');
+        document.getElementById('optShare').textContent = t('forum.tag_share');
+        document.getElementById('optRecommend').textContent = t('forum.tag_recommend');
+        document.getElementById('btnCancel').textContent = t('forum.btn_cancel');
+        document.getElementById('btnSubmit').textContent = t('forum.btn_submit');
+        document.getElementById('loginModalTitle').textContent = t('forum.login_required_title');
+        document.getElementById('loginModalMsg').textContent = t('forum.login_required_msg');
+        document.getElementById('loginModalCancel').textContent = t('forum.btn_cancel');
+
+        // Update tag filter buttons
+        document.querySelectorAll('.tag-filter').forEach(btn => {
+            const key = btn.dataset.tagKey;
+            const icons = { all: '', question: '❓ ', share: '💬 ', recommend: '⭐ ', general: '📌 ' };
+            btn.textContent = icons[key] + tv[key];
+        });
+
+        updateUserMenu();
+        renderPosts();
+    }
+
+    function getTagStorageValue(tagKey) {
+        return TAG_STORAGE[tagKey] || null; // null = all
+    }
+
+    function renderPosts() {
+        const lang = getLang();
+        const posts = getAllPosts();
+        const storageTag = getTagStorageValue(currentTagKey);
+        const filtered = storageTag ? posts.filter(p => p.tag === storageTag) : posts;
+        const container = document.getElementById('postsList');
+
+        if (filtered.length === 0) {
+            container.innerHTML = `<div class="empty-state"><div class="icon">🏕️</div><p>${t('forum.empty')}</p></div>`;
+            return;
+        }
+
+        const commentsLabel = t('forum.comments_count');
+        container.innerHTML = filtered.map(post => `
+            <div class="post-card" onclick="openPost('${post.id}')">
+                <div class="post-top">
+                    <div class="post-author-icon">${post.author.charAt(0).toUpperCase()}</div>
+                    <div class="post-main">
+                        <div class="post-meta">
+                            <span class="post-author-name">${post.author}</span>
+                            <span class="post-time">${timeAgo(post.createdAt)}</span>
+                            <span class="post-tag tag-${post.tag}">${post.tag}</span>
+                        </div>
+                        <div class="post-title">${post.title}</div>
+                        <div class="post-preview">${post.content}</div>
+                    </div>
+                </div>
+                <div class="post-footer">
+                    <span class="post-stat">
+                        <svg width="15" height="15" fill="#aaa" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                        ${post.comments.length} ${commentsLabel}
+                    </span>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function openPost(id) {
+        if (!isLoggedIn()) {
+            document.getElementById('loginModal').classList.add('active');
+            return;
+        }
+        window.location.href = `/forum/post.html?id=${id}`;
+    }
+
+    function filterTag(btn) {
+        document.querySelectorAll('.tag-filter').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentTagKey = btn.dataset.tagKey;
+        renderPosts();
+    }
+
+    function openNewPostModal() {
+        if (!isLoggedIn()) {
+            document.getElementById('loginModal').classList.add('active');
+            return;
+        }
+        document.getElementById('newPostModal').classList.add('active');
+    }
+
+    function closeNewPostModal() {
+        document.getElementById('newPostModal').classList.remove('active');
+        document.getElementById('postTitle').value = '';
+        document.getElementById('postContent').value = '';
+    }
+
+    function submitPost() {
+        const title = document.getElementById('postTitle').value.trim();
+        const content = document.getElementById('postContent').value.trim();
+        // Always store tag in Chinese (canonical)
+        const selectedOption = document.getElementById('postTag').selectedIndex;
+        const tagKeys = ['一般','問題','分享','推薦'];
+        const tag = tagKeys[selectedOption];
+        if (!title || !content) { alert(t('forum.alert_fill')); return; }
+        const post = createPost(title, content, tag);
+        closeNewPostModal();
+        window.location.href = `/forum/post.html?id=${post.id}`;
+    }
+
+    function showConfirmModal({ icon, title, msg, confirmText, confirmClass, onConfirm }) {
+        document.getElementById('confirmModalIcon').textContent = icon;
+        document.getElementById('confirmModalTitle').textContent = title;
+        document.getElementById('confirmModalMsg').textContent = msg;
+        const cancelBtn = document.getElementById('confirmModalCancel');
+        const confirmBtn = document.getElementById('confirmModalConfirm');
+        cancelBtn.textContent = t('modal.cancel');
+        confirmBtn.textContent = confirmText;
+        confirmBtn.className = `hk-modal-btn ${confirmClass}`;
+        const overlay = document.getElementById('confirmModal');
+        overlay.classList.add('active');
+        cancelBtn.onclick = () => overlay.classList.remove('active');
+        confirmBtn.onclick = () => { overlay.classList.remove('active'); onConfirm(); };
+    }
+
+    function handleLogout() {
+        showConfirmModal({
+            icon: '👋',
+            title: t('modal.logout_title'),
+            msg: t('modal.logout_msg'),
+            confirmText: t('modal.confirm_logout'),
+            confirmClass: 'confirm',
+            onConfirm: () => { logout(); window.location.href = '/index.html'; }
+        });
+    }
+
+    function handleDeleteAccount() {
+        showConfirmModal({
+            icon: '⚠️',
+            title: t('modal.delete_title'),
+            msg: t('modal.delete_msg'),
+            confirmText: t('modal.confirm_delete'),
+            confirmClass: 'danger',
+            onConfirm: () => {
+                showConfirmModal({
+                    icon: '🗑️',
+                    title: t('modal.delete_final_title'),
+                    msg: t('modal.delete_final_msg'),
+                    confirmText: t('modal.confirm_delete_final'),
+                    confirmClass: 'danger',
+                    onConfirm: () => { deleteAccount(); window.location.href = '/index.html'; }
+                });
+            }
+        });
+    }
+
+    function toggleUserMenu(e) {
+        e.stopPropagation();
+        isMenuPinned = !isMenuPinned;
+        document.getElementById('userMenu').classList.toggle('hidden', !isMenuPinned);
+    }
+
+    function updateUserMenu() {
+        const menu = document.getElementById('userMenu');
+        const user = getCurrentUser();
+        if (user) {
+            menu.innerHTML = `
+                <div class="user-menu-header">
+                    <div class="user-avatar-sm">${user.username.charAt(0).toUpperCase()}</div>
+                    <div><div style="font-weight:600;font-size:14px;color:#333">${user.username}</div><div style="font-size:12px;color:#999">${t('forum.logged_in')}</div></div>
+                </div>
+                <a href="/favorites/favorites.html" class="user-menu-item">${t('forum.favorites')}</a>
+                <button class="user-menu-item danger" onclick="handleLogout()">${t('forum.logout')}</button>
+                <button class="user-menu-item danger" style="font-size:13px;border-top:none;" onclick="handleDeleteAccount()">🗑️ ${t('common.delete_account')}</button>
+            `;
+        } else {
+            menu.innerHTML = `
+                <div style="padding:14px 16px;display:flex;flex-direction:column;gap:8px;">
+                    <a href="/auth/login.html" style="display:block;padding:10px;background:linear-gradient(135deg,#667eea,#764ba2);color:white;border-radius:8px;text-align:center;text-decoration:none;font-weight:600;font-size:14px;">${t('forum.login_btn')}</a>
+                    <a href="/auth/signup.html" style="display:block;padding:10px;background:#f7f9fc;color:#667eea;border-radius:8px;text-align:center;text-decoration:none;font-weight:600;font-size:14px;border:1px solid #e0e0e0;">${t('forum.signup_btn')}</a>
+                </div>
+            `;
+        }
+        const btn = document.getElementById('userBtn');
+        btn.onmouseenter = () => { if (!isMenuPinned) menu.classList.remove('hidden'); };
+        btn.parentElement.onmouseleave = () => { if (!isMenuPinned) menu.classList.add('hidden'); };
+    }
+
+    document.addEventListener('click', e => {
+        const menu = document.getElementById('userMenu');
+        const btn = document.getElementById('userBtn');
+        if (!menu.contains(e.target) && !btn.contains(e.target)) {
+            isMenuPinned = false;
+            menu.classList.add('hidden');
+        }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+        seedDemoData();
+        applyI18n();
+    });
+</script>
+</body>
+</html>
