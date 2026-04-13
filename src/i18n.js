@@ -35,10 +35,20 @@ const translations = {
     'common.cancel': { zh: '取消', en: 'Cancel' },
     'common.loading': { zh: '載入中...', en: 'Loading...' },
     'common.logged_in': { zh: '已登入', en: 'Logged in' },
+    'common.my_posts': { zh: '📝 我的文章', en: '📝 My Posts' },
     'common.forum': { zh: '🗣️ 論壇', en: '🗣️ Forum' },
     'common.go_explore': { zh: '🚀 前往探索', en: '🚀 Start Exploring' },
 
+    // 我的文章頁 (my-posts.html)
+    'myposts.subtitle': { zh: '你在論壇發表過的帖子', en: 'Posts you have published in the forum' },
+    'myposts.back_forum': { zh: '返回論壇', en: 'Back to Forum' },
+    'myposts.go_forum': { zh: '前往論壇', en: 'Go to Forum' },
+    'myposts.empty_title': { zh: '還沒有發表過任何帖子', en: 'No posts yet' },
+    'myposts.empty_message': { zh: '去論壇發表你的第一個帖子吧！', en: 'Head to the forum and share your first post!' },
+    'myposts.empty_btn': { zh: '前往論壇', en: 'Go to Forum' },
+
     // 首頁 (index.html)
+    'index.my_posts': { zh: '我的文章', en: 'My Posts' },
     'index.title': { zh: '🏔️ 香港行山智能伴侶', en: '🏔️ Hong Kong Hiking Companion' },
     'index.subtitle': { zh: '用AI幫你發現最適合的行山路線，探索香港之美', en: 'Discover the best hiking trails in Hong Kong with AI' },
     'index.cta': { zh: '🚀 前往探索', en: '🚀 Start Exploring' },
@@ -167,6 +177,7 @@ const translations = {
     'signup.confirm_password_placeholder': { zh: '請再次輸入密碼', en: 'Confirm password' },
 
     // 聊天室 (chatroom.html)
+    'chatroom.my_posts': { zh: '我的文章', en: 'My Posts' },
     'chat.title': { zh: '🏔️ 香港行山智能伴侶', en: '🏔️ Hong Kong Hiking Companion' },
     'chat.subtitle': { zh: '人工智能驅動的行山推薦', en: 'AI-Powered Trail Recommendations' },
     'chat.welcome_title': { zh: '探索香港最美行山路線', en: 'Explore Hong Kong’s Best Hiking Trails' },

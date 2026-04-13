@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的文章 - HK Hiking 論壇</title>
+    <link href="/styles/tailwind.css" rel="stylesheet">
+    <link rel="icon" type="image/svg+xml" href="/favicons/favicon.svg" />
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f7f9fc; min-height: 100vh; }
+        .page-header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 40px 20px; text-align: center; position: relative; }
+        .page-title { font-size: 32px; font-weight: 700; margin-bottom: 10px; }
+        .page-subtitle { font-size: 16px; opacity: 0.9; }
+        .lang-switcher { position: absolute; top: 20px; right: 20px; display: flex; gap: 10px; }
+        .lang-btn { padding: 8px 16px; background: rgba(255,255,255,0.2); border: none; border-radius: 20px; color: white; cursor: pointer; font-size: 14px; transition: all 0.3s; }
+        .lang-btn:hover { background: rgba(255,255,255,0.3); transform: scale(1.05); }
+        .container { max-width: 860px; margin: 0 auto; padding: 40px 20px; }
+        .nav-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+        .back-btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; background: white; color: #667eea; border-radius: 8px; text-decoration: none; font-weight: 500; transition: all 0.3s; }
+        .back-btn:hover { transform: translateX(-5px); box-shadow: 0 4px 12px rgba(102,126,234,0.3); }
+        .post-card { background: white; border-radius: 14px; padding: 20px 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); cursor: pointer; transition: all 0.2s; border: 2px solid transparent; margin-bottom: 14px; }
+        .post-card:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(102,126,234,0.15); border-color: #667eea33; }
+        .post-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+        .post-time { font-size: 12px; color: #aaa; }
+        .post-tag { font-size: 11px; padding: 2px 10px; border-radius: 10px; font-weight: 600; }
+        .tag-問題, .tag-Question { background: #fff3cd; color: #856404; }
+        .tag-分享, .tag-Share { background: #d1ecf1; color: #0c5460; }
+        .tag-推薦, .tag-Recommend { background: #d4edda; color: #155724; }
+        .tag-一般, .tag-General { background: #e2e3e5; color: #383d41; }
+        .post-title { font-size: 17px; font-weight: 700; color: #222; margin-bottom: 6px; line-height: 1.4; }
+        .post-preview { font-size: 14px; color: #666; line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .post-footer { display: flex; align-items: center; gap: 16px; margin-top: 12px; padding-top: 10px; border-top: 1px solid #f0f0f0; font-size: 13px; color: #888; }
+        .empty-state { text-align: center; padding: 80px 20px; }
+        .empty-icon { font-size: 80px; margin-bottom: 20px; }
+        .empty-title { font-size: 24px; font-weight: 600; color: #333; margin-bottom: 10px; }
+        .empty-message { font-size: 16px; color: #666; margin-bottom: 30px; }
+        .empty-btn { display: inline-block; padding: 12px 30px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 8px; text-decoration: none; font-weight: 500; transition: all 0.3s; }
+        .empty-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(102,126,234,0.4); }
+    </style>
+</head>
+<body>
+    <div class="page-header">
+        <div class="lang-switcher" id="languageSwitcher">
+            <button data-lang="zh" class="lang-btn">中文</button>
+            <button data-lang="en" class="lang-btn">English</button>
+            <a href="/chat/chatroom.html" class="lang-btn" style="text-decoration:none; border:1.5px solid rgba(255,255,255,0.5);" onmouseover="this.style.background='rgba(255,255,255,0.35)'" onmouseout="this.style.background='rgba(255,255,255,0.2)'" id="goExploreBtn" data-i18n="common.go_explore">🚀 前往探索</a>
+        </div>
+        <div class="page-title" id="pageTitle">📝 我的文章</div>
+        <div class="page-subtitle" id="pageSubtitle">你在論壇發表過的帖子</div>
+    </div>
+
+    <div class="container">
+        <div class="nav-row">
+            <a href="/index.html" class="back-btn" id="backBtn">
+                <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/>
+                </svg>
+                返回主頁
+            </a>
+            <a href="/forum/forum.html" class="back-btn" style="background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:white;" id="forumBtn">
+                🗣️ 前往論壇
+                <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M4 11h12.17l-5.59-5.59L12 4l8 8-8 8-1.41-1.41L16.17 13H4v-2z"/>
+                </svg>
+            </a>
+        </div>
+        <div id="postsContainer"></div>
+    </div>
+
+    <script src="/src/i18n.js"></script>
+    <script src="/src/auth.js"></script>
+    <script src="/src/forum.js"></script>
+    <script>
+        function t(key) { return window.i18n ? window.i18n.t(key) : key; }
+
+        function timeAgo(iso) {
+            const diff = Date.now() - new Date(iso).getTime();
+            const m = Math.floor(diff / 60000);
+            if (m < 1) return t('post.just_now');
+            if (m < 60) return `${m} ${t('post.minutes_ago')}`;
+            const h = Math.floor(m / 60);
+            if (h < 24) return `${h} ${t('post.hours_ago')}`;
+            return `${Math.floor(h / 24)} ${t('post.days_ago')}`;
+        }
+
+        function applyI18n() {
+            document.getElementById('pageTitle').textContent = t('common.my_posts');
+            document.getElementById('pageSubtitle').textContent = t('myposts.subtitle');
+            document.getElementById('backBtn').innerHTML = `
+                <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/>
+                </svg>
+                ${t('common.back_home')}
+            `;
+            document.getElementById('forumBtn').innerHTML = `
+                🗣️ ${t('myposts.go_forum')}
+                <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M4 11h12.17l-5.59-5.59L12 4l8 8-8 8-1.41-1.41L16.17 13H4v-2z"/>
+                </svg>
+            `;
+            document.getElementById('goExploreBtn').textContent = t('common.go_explore');
+            loadPosts();
+        }
+
+        function loadPosts() {
+            const user = getCurrentUser();
+            if (!user) { window.location.href = '/index.html'; return; }
+
+            const allPosts = getAllPosts();
+            const myPosts = allPosts.filter(p => p.author === user.username);
+            const container = document.getElementById('postsContainer');
+
+            if (myPosts.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">📭</div>
+                        <div class="empty-title">${t('myposts.empty_title')}</div>
+                        <div class="empty-message">${t('myposts.empty_message')}</div>
+                        <a href="/forum/forum.html" class="empty-btn">${t('myposts.empty_btn')}</a>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = myPosts.map(post => `
+                <div class="post-card" onclick="window.location.href='/forum/post.html?id=${post.id}'">
+                    <div class="post-meta">
+                        <span class="post-time">${timeAgo(post.createdAt)}</span>
+                        <span class="post-tag tag-${post.tag}">${post.tag}</span>
+                    </div>
+                    <div class="post-title">${escapeHtml(post.title)}</div>
+                    <div class="post-preview">${escapeHtml(post.content)}</div>
+                    <div class="post-footer">
+                        <span>
+                            <svg width="14" height="14" fill="#aaa" viewBox="0 0 24 24" style="display:inline;vertical-align:middle;margin-right:4px"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                            ${post.comments.length} ${t('forum.comments_count')}
+                        </span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            if (!isLoggedIn()) { window.location.href = '/index.html'; return; }
+            if (window.i18n) {
+                window.i18n.initI18n();
+                window.addEventListener('languageChanged', applyI18n);
+            }
+            applyI18n();
+        });
+    </script>
+</body>
+</html>

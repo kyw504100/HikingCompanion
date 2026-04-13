@@ -505,6 +505,7 @@
             const dropdown = document.getElementById('userMenuDropdown');
             const content = document.getElementById('userMenuContent');
             const user = getCurrentUser();
+            const myPostsText = window.i18n ? window.i18n.t('index.my_posts') : '我的文章';
             const favoritesText = window.i18n ? window.i18n.t('common.favorites') : '我的收藏';
             const logoutText = window.i18n ? window.i18n.t('common.logout') : '登出';
             const deleteText = window.i18n ? window.i18n.t('common.delete_account') : '注銷帳號';
@@ -525,6 +526,12 @@
                         </div>
                     </div>
                     <div class="menu-items">
+                        <a href="/forum/my-posts.html" class="menu-item">
+                            <svg fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+                            </svg>
+                            ${myPostsText}
+                        </a>
                         <a href="/favorites/favorites.html" class="menu-item">
                             <svg fill="currentColor" viewBox="0 0 24 24">
                                 <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>

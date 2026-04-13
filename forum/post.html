@@ -523,6 +523,7 @@
                     <div class="user-avatar-sm">${escapeHtml(user.username.charAt(0).toUpperCase())}</div>
                     <div><div style="font-weight:600;font-size:14px;color:#333">${escapeHtml(user.username)}</div><div style="font-size:12px;color:#999">${loggedInText}</div></div>
                 </div>
+                <a href="/forum/my-posts.html" class="user-menu-item">${t('common.my_posts')}</a>
                 <a href="/favorites/favorites.html" class="user-menu-item">${favoritesText}</a>
                 <button class="user-menu-item danger" onclick="handleLogout()">${logoutText}</button>
                 <button class="user-menu-item danger" style="font-size:13px;border-top:none;" onclick="handleDeleteAccount()">🗑️ ${deleteText}</button>
