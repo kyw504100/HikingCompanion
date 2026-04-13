@@ -35,11 +35,13 @@ const translations = {
     'common.cancel': { zh: '取消', en: 'Cancel' },
     'common.loading': { zh: '載入中...', en: 'Loading...' },
     'common.logged_in': { zh: '已登入', en: 'Logged in' },
+    'common.forum': { zh: '🗣️ 論壇', en: '🗣️ Forum' },
+    'common.go_explore': { zh: '🚀 前往探索', en: '🚀 Start Exploring' },
 
     // 首頁 (index.html)
     'index.title': { zh: '🏔️ 香港行山智能伴侶', en: '🏔️ Hong Kong Hiking Companion' },
     'index.subtitle': { zh: '用AI幫你發現最適合的行山路線，探索香港之美', en: 'Discover the best hiking trails in Hong Kong with AI' },
-    'index.cta': { zh: '🚀 立即使用 ', en: '🚀 Start Exploring ' },
+    'index.cta': { zh: '🚀 前往探索', en: '🚀 Start Exploring' },
     'index.feature1_title': { zh: 'AI 智能推薦', en: 'AI Smart Recommendation' },
     'index.feature1_desc': { zh: '基於RAG技術，根據你的需求和能力，智能推薦最適合的行山路線', en: 'Based on RAG technology, intelligently recommend trails according to your needs and ability' },
     'index.feature2_title': { zh: '實時地圖導航', en: 'Real-time Map Navigation' },
