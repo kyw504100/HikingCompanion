@@ -55,7 +55,8 @@ function deletePost(postId) {
     if (!user) return false;
     let posts = getAllPosts();
     const post = posts.find(p => p.id === postId);
-    if (!post || post.author !== user.username) return false;
+    if (!post) return false;
+    if (post.author !== user.username && !isAdmin()) return false;
     posts = posts.filter(p => p.id !== postId);
     savePosts(posts);
     return true;

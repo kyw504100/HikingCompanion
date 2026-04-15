@@ -40,8 +40,11 @@
         .tag-filter:hover, .tag-filter.active { border-color: #667eea; background: #667eea; color: white; }
 
         .posts-list { display: flex; flex-direction: column; gap: 14px; }
-        .post-card { background: white; border-radius: 14px; padding: 20px 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); cursor: pointer; transition: all 0.2s; border: 2px solid transparent; }
+        .post-card { background: white; border-radius: 14px; padding: 20px 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); cursor: pointer; transition: all 0.2s; border: 2px solid transparent; position: relative; }
         .post-card:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(102,126,234,0.15); border-color: #667eea33; }
+        .card-delete-btn { position: absolute; top: 12px; right: 14px; background: none; border: none; color: #e74c3c; cursor: pointer; font-size: 12px; padding: 4px 10px; border-radius: 8px; transition: all 0.2s; font-weight: 600; opacity: 0; }
+        .post-card:hover .card-delete-btn { opacity: 1; }
+        .card-delete-btn:hover { background: #fee; }
         .post-top { display: flex; align-items: flex-start; gap: 14px; }
         .post-author-icon { width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(135deg, #667eea, #764ba2); display: flex; align-items: center; justify-content: center; color: white; font-weight: 700; font-size: 17px; flex-shrink: 0; }
         .post-main { flex: 1; min-width: 0; }
@@ -104,6 +107,18 @@
         <div class="hk-modal-actions">
             <button class="hk-modal-btn cancel" id="confirmModalCancel"></button>
             <button class="hk-modal-btn" id="confirmModalConfirm"></button>
+        </div>
+    </div>
+</div>
+
+<div class="hk-modal-overlay" id="deletePostModal">
+    <div class="hk-modal">
+        <div class="hk-modal-icon">🗑️</div>
+        <div class="hk-modal-title" id="deletePostModalTitle"></div>
+        <div class="hk-modal-msg" id="deletePostModalMsg"></div>
+        <div class="hk-modal-actions">
+            <button class="hk-modal-btn cancel" id="deletePostModalCancel"></button>
+            <button class="hk-modal-btn danger" id="deletePostModalConfirm"></button>
         </div>
     </div>
 </div>
@@ -178,6 +193,7 @@
 
     <div class="tags-bar" id="tagsBar">
         <button class="tag-filter active" data-tag-key="all" onclick="filterTag(this)">全部</button>
+        <button class="tag-filter" data-tag-key="popular" onclick="filterTag(this)">🔥 熱門發文</button>
         <button class="tag-filter" data-tag-key="question" onclick="filterTag(this)">❓ 問題</button>
         <button class="tag-filter" data-tag-key="share" onclick="filterTag(this)">💬 分享</button>
         <button class="tag-filter" data-tag-key="recommend" onclick="filterTag(this)">⭐ 推薦</button>
@@ -193,8 +209,8 @@
 <script>
     // Tag value maps per language
     const TAG_VALUES = {
-        zh: { all: '全部', question: '問題', share: '分享', recommend: '推薦', general: '一般' },
-        en: { all: 'All',  question: 'Question', share: 'Share', recommend: 'Recommend', general: 'General' }
+        zh: { all: '全部', popular: '熱門發文', question: '問題', share: '分享', recommend: '推薦', general: '一般' },
+        en: { all: 'All',  popular: 'Popular', question: 'Question', share: 'Share', recommend: 'Recommend', general: 'General' }
     };
     // Canonical storage keys (always Chinese)
     const TAG_STORAGE = { question: '問題', share: '分享', recommend: '推薦', general: '一般' };
@@ -247,7 +263,7 @@
         // Update tag filter buttons
         document.querySelectorAll('.tag-filter').forEach(btn => {
             const key = btn.dataset.tagKey;
-            const icons = { all: '', question: '❓ ', share: '💬 ', recommend: '⭐ ', general: '📌 ' };
+            const icons = { all: '', popular: '🔥 ', question: '❓ ', share: '💬 ', recommend: '⭐ ', general: '📌 ' };
             btn.textContent = icons[key] + tv[key];
         });
 
@@ -262,8 +278,13 @@
     function renderPosts() {
         const lang = getLang();
         const posts = getAllPosts();
-        const storageTag = getTagStorageValue(currentTagKey);
-        const filtered = storageTag ? posts.filter(p => p.tag === storageTag) : posts;
+        let filtered;
+        if (currentTagKey === 'popular') {
+            filtered = [...posts].sort((a, b) => b.comments.length - a.comments.length);
+        } else {
+            const storageTag = getTagStorageValue(currentTagKey);
+            filtered = storageTag ? posts.filter(p => p.tag === storageTag) : posts;
+        }
         const container = document.getElementById('postsList');
 
         if (filtered.length === 0) {
@@ -271,9 +292,17 @@
             return;
         }
 
+        const currentUser = getCurrentUser();
         const commentsLabel = t('forum.comments_count');
-        container.innerHTML = filtered.map(post => `
+        const deleteBtnLabel = t('forum.delete_post_btn');
+        container.innerHTML = filtered.map(post => {
+            const canDelete = currentUser && (currentUser.username === post.author || isAdmin());
+            const deleteBtn = canDelete
+                ? `<button class="card-delete-btn" onclick="event.stopPropagation(); deletePostFromCard('${post.id}')">${deleteBtnLabel}</button>`
+                : '';
+            return `
             <div class="post-card" onclick="openPost('${post.id}')">
+                ${deleteBtn}
                 <div class="post-top">
                     <div class="post-author-icon">${post.author.charAt(0).toUpperCase()}</div>
                     <div class="post-main">
@@ -293,7 +322,24 @@
                     </span>
                 </div>
             </div>
-        `).join('');
+        `}).join('');
+    }
+
+    function deletePostFromCard(postId) {
+        document.getElementById('deletePostModalTitle').textContent = t('forum.delete_post_title');
+        document.getElementById('deletePostModalMsg').textContent = t('forum.delete_post_msg');
+        document.getElementById('deletePostModalCancel').textContent = t('modal.cancel');
+        document.getElementById('deletePostModalConfirm').textContent = t('forum.delete_post_confirm');
+        const overlay = document.getElementById('deletePostModal');
+        overlay.classList.add('active');
+        document.getElementById('deletePostModalCancel').onclick = () => overlay.classList.remove('active');
+        document.getElementById('deletePostModalConfirm').onclick = () => {
+            overlay.classList.remove('active');
+            let posts = getAllPosts();
+            posts = posts.filter(p => p.id !== postId);
+            savePosts(posts);
+            renderPosts();
+        };
     }
 
     function openPost(id) {
@@ -402,7 +448,7 @@
                 <a href="/forum/my-posts.html" class="user-menu-item">${t('common.my_posts')}</a>
                 <a href="/favorites/favorites.html" class="user-menu-item">${t('forum.favorites')}</a>
                 <button class="user-menu-item danger" onclick="handleLogout()">${t('forum.logout')}</button>
-                <button class="user-menu-item danger" style="font-size:13px;border-top:none;" onclick="handleDeleteAccount()">🗑️ ${t('common.delete_account')}</button>
+                ${user.username !== 'admin' ? `<button class="user-menu-item danger" style="font-size:13px;border-top:none;" onclick="handleDeleteAccount()">🗑️ ${t('common.delete_account')}</button>` : ''}
             `;
         } else {
             menu.innerHTML = `
@@ -427,6 +473,7 @@
     });
 
     window.addEventListener('DOMContentLoaded', () => {
+        initAdminAccount();
         seedDemoData();
         applyI18n();
     });

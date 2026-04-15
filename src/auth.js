@@ -1,5 +1,20 @@
 // 用戶認證系統
 
+const ADMIN_USERNAME = 'admin';
+
+function initAdminAccount() {
+    const users = JSON.parse(localStorage.getItem('hikingUsers') || '{}');
+    if (!users[ADMIN_USERNAME]) {
+        users[ADMIN_USERNAME] = { username: ADMIN_USERNAME, password: 'admin123', isAdmin: true, createdAt: new Date().toISOString() };
+        localStorage.setItem('hikingUsers', JSON.stringify(users));
+    }
+}
+
+function isAdmin() {
+    const user = getCurrentUser();
+    return user && user.username === ADMIN_USERNAME;
+}
+
 // 獲取當前登入用戶
 function getCurrentUser() {
     const userJson = localStorage.getItem('currentUser');
@@ -31,6 +46,11 @@ function signUp(username, password) {
     // 獲取所有用戶
     const users = JSON.parse(localStorage.getItem('hikingUsers') || '{}');
     
+    // 不允許注冊 admin 用戶名
+    if (username.toLowerCase() === ADMIN_USERNAME) {
+        return { success: false, message: '此用戶名不可使用' };
+    }
+
     // 檢查用戶名是否已存在
     if (users[username]) {
         const errorMsg = window.i18n ? window.i18n.t('signup.error_username_exists') : '用戶名已存在';
@@ -86,6 +106,7 @@ function logout() {
 function deleteAccount() {
     const user = getCurrentUser();
     if (!user) return { success: false, message: '未登入' };
+    if (user.username === ADMIN_USERNAME) return { success: false, message: 'Admin 帳號不可注銷' };
 
     const users = JSON.parse(localStorage.getItem('hikingUsers') || '{}');
     delete users[user.username];

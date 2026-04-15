@@ -242,7 +242,7 @@
 
         const currentUser = getCurrentUser();
         const isAuthor = currentUser && currentUser.username === post.author;
-        const deleteButton = isAuthor ? `<button class="delete-post-btn" onclick="openDeleteModal()"> ${t('post.delete_post_btn')}</button>` : '';
+        const deleteButton = (isAuthor || isAdmin()) ? `<button class="delete-post-btn" onclick="openDeleteModal()"> ${t('post.delete_post_btn')}</button>` : '';
 
         document.getElementById('postDetail').innerHTML = `
             <div class="post-detail">
