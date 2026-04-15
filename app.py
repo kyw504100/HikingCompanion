@@ -805,7 +805,6 @@ def extract_location_phrases(user_msg):
 
     result = '、'.join(clean_locations)
     print(f"[LocationExtractor] input: {user_msg}")
-    print(f"[LocationExtractor] raw      : {candidates}")
     print(f"[LocationExtractor] extracted: {result if result else '（無）'}")
     return result
 
@@ -1236,12 +1235,9 @@ def format_trail_for_frontend(row, lang='zh'):
 
         if row.get('geojson') and isinstance(row['geojson'], dict):
             geojson = row['geojson']
-            print(f"✓ 使用資料庫 GeoJSON: {row.get('trail_name_ch')} (座標數: {len(geojson.get('coordinates', []))})")
         elif row.get('geojson_str'):
             try:
                 geojson = json.loads(row['geojson_str'])
-                print(f"✓ 解析 geojson_str: {row.get('trail_name_ch')}")
-
             except:
                 pass
         elif row.get('geom_wkt_text'):
@@ -1507,47 +1503,6 @@ def recommend():
         
         trails_data = []
         conn = get_db_connection()
-
-        # ==== 地點抽取：AI-only（regex 只做 debug） ====
-        # 1) 先看 rule-based 的結果，方便你在 console 裡比較
-        regex_location_str = extract_location_phrases(user_msg)
-        print(f"[DEBUG] Regex 片語: {regex_location_str if regex_location_str else '（無）'}")
-
-        # 2) 真正使用 DeepSeek 的抽取結果
-        ai_locations = ai_extract_locations(user_msg)
-        merged_locations = [
-            x.strip() for x in ai_locations
-            if isinstance(x, str) and x.strip()
-        ]
-        extracted_location = '、'.join(merged_locations)
-        print(f"提取到的地點片語 (AI-only): {extracted_location if extracted_location else '（無）'}")
-
-        if (extracted_location):
-            geocode_result= geocode.geocode_address(extracted_location,GCP_KEY)
-            extracted_coord=(geocode_result['location']['lat'],geocode_result['location']['lng'])
-            
-            try:
-                conn=get_db_connection()
-                with conn.cursor(cursor_factory=RealDictCursor) as cur:
-                    cur.execute("SELECT trail_id, geom_wkt_wgs84 FROM hiking_trails")
-                    extracted_rows = cur.fetchall()
-                    location_distance={}
-                    for row in extracted_rows:
-                        current_location=row['trail_id']
-                        current_coordinate_first,current_coordinate_last=geocode.extract_coordinate(row['geom_wkt_wgs84'],current_location)
-                        current_distance_first=geocode.geocode_distance(extracted_coord,current_coordinate_first)
-                        current_distance_last=geocode.geocode_distance(extracted_coord,current_coordinate_last)
-                        if (current_distance_first<current_distance_last):
-                            location_distance[current_location]=current_distance_first
-                        else:
-                            location_distance[current_location]=current_distance_last 
-                    lowest_3_distance = sorted(location_distance.items(), key=lambda x: x[1])[:3]
-                    for id, distance in lowest_3_distance:
-                        print(f"  [Shortest_Distance] • {id} : {distance} m")
-            except Exception as e:
-                    print(f"SQL error (可能資料庫沒有 PostGIS 或欄位格式不符): {e}")
-        else:
-            print(f" [Geocode] • No Location Provided, Skipped.")
         
         if candidate_ids and conn:
             try:
