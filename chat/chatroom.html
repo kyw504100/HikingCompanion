@@ -299,37 +299,69 @@
             const deleteText = window.i18n ? window.i18n.t('common.delete_account') : '注銷帳號';
             
             if (user) {
-                content.innerHTML = `
-                    <div class="p-4 border-b border-gray-200">
-                        <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 rounded-full bg-gradient-to-r from-purple-600 to-indigo-600 flex items-center justify-center text-white font-bold">
-                                ${user.username.charAt(0).toUpperCase()}
-                            </div>
-                            <div>
-                                <div class="font-semibold text-gray-800">${user.username}</div>
-                                <div class="text-xs text-gray-500">${window.i18n ? window.i18n.t('common.logged_in') : '已登入'}</div>
+                if(user.username == "admin"){
+                    content.innerHTML = `
+                        <div class="p-4 border-b border-gray-200">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-full bg-gradient-to-r from-purple-600 to-indigo-600 flex items-center justify-center text-white font-bold">
+                                    ${user.username.charAt(0).toUpperCase()}
+                                </div>
+                                <div>
+                                    <div class="font-semibold text-gray-800">${user.username}</div>
+                                    <div class="text-xs text-gray-500">${window.i18n ? window.i18n.t('common.logged_in') : '已登入'}</div>
+                                </div>
                             </div>
                         </div>
-                    </div>
-                    <a href="/forum/my-posts.html" class="w-full text-left px-4 py-3 hover:bg-gray-50 text-gray-700 font-medium flex items-center gap-2" style="text-decoration: none;">
-                        <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24">
-                            <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
-                        </svg>
-                        ${myPostsText}
-                    </a>
-                    <a href="../favorites/favorites.html" class="w-full text-left px-4 py-3 hover:bg-gray-50 text-gray-700 font-medium flex items-center gap-2" style="text-decoration: none;">
-                        <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24">
-                            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-                        </svg>
-                        ${favoritesText}
-                    </a>
-                    <button onclick="handleChatroomLogout()" class="w-full text-left px-4 py-3 hover:bg-gray-50 text-red-600 font-medium flex items-center gap-2">
-                        🚪 ${logoutText}
-                    </button>
-                    <button onclick="handleDeleteAccount()" class="w-full text-left px-4 py-3 hover:bg-red-50 text-red-400 font-medium flex items-center gap-2 border-t border-gray-100" style="font-size:13px;">
-                        🗑️ ${deleteText}
-                    </button>
-                `;
+                        <a href="/forum/my-posts.html" class="w-full text-left px-4 py-3 hover:bg-gray-50 text-gray-700 font-medium flex items-center gap-2" style="text-decoration: none;">
+                            <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+                            </svg>
+                            ${myPostsText}
+                        </a>
+                        <a href="../favorites/favorites.html" class="w-full text-left px-4 py-3 hover:bg-gray-50 text-gray-700 font-medium flex items-center gap-2" style="text-decoration: none;">
+                            <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                            </svg>
+                            ${favoritesText}
+                        </a>
+                        <button onclick="handleChatroomLogout()" class="w-full text-left px-4 py-3 hover:bg-gray-50 text-red-600 font-medium flex items-center gap-2">
+                            🚪 ${logoutText}
+                        </button>
+                    `;
+                }
+                else{
+                    content.innerHTML = `
+                        <div class="p-4 border-b border-gray-200">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-full bg-gradient-to-r from-purple-600 to-indigo-600 flex items-center justify-center text-white font-bold">
+                                    ${user.username.charAt(0).toUpperCase()}
+                                </div>
+                                <div>
+                                    <div class="font-semibold text-gray-800">${user.username}</div>
+                                    <div class="text-xs text-gray-500">${window.i18n ? window.i18n.t('common.logged_in') : '已登入'}</div>
+                                </div>
+                            </div>
+                        </div>
+                        <a href="/forum/my-posts.html" class="w-full text-left px-4 py-3 hover:bg-gray-50 text-gray-700 font-medium flex items-center gap-2" style="text-decoration: none;">
+                            <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+                            </svg>
+                            ${myPostsText}
+                        </a>
+                        <a href="../favorites/favorites.html" class="w-full text-left px-4 py-3 hover:bg-gray-50 text-gray-700 font-medium flex items-center gap-2" style="text-decoration: none;">
+                            <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                            </svg>
+                            ${favoritesText}
+                        </a>
+                        <button onclick="handleChatroomLogout()" class="w-full text-left px-4 py-3 hover:bg-gray-50 text-red-600 font-medium flex items-center gap-2">
+                            🚪 ${logoutText}
+                        </button>
+                        <button onclick="handleDeleteAccount()" class="w-full text-left px-4 py-3 hover:bg-red-50 text-red-400 font-medium flex items-center gap-2 border-t border-gray-100" style="font-size:13px;">
+                            🗑️ ${deleteText}
+                        </button>
+                    `;
+                }
             }
             
             button.addEventListener('mouseenter', function() {
