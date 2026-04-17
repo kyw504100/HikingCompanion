@@ -472,10 +472,20 @@ def generate_rejection_response(lang, reason, method_used):
                 f"請隨時問我關於香港行山路線、安全貼士、裝備建議或風景路線的問題！"
             )
 
+# 針對具體路線的問題關鍵詞（觸發 specific_trail_with_question）
+SPECIFIC_TRAIL_QUESTION_KEYWORDS = [
+    '適合', '幾段', '幾條', '幾長', '幾難', '難唔難', '容易嗎', '容易嗎', '點樣', '怎樣', '如何',
+    '有幾', '係咪', '是否', '可以嗎', '可以', '需要', '要幾耐', '要幾長', '要幾難',
+    '新手', '初學', '小朋友', '老人', '長者', '小孩', '帶狗', '下雨', '雨天',
+    '幾多', '多少', '幾個', '幾條段', '第幾', '哪段', '邊段', '邊條',
+    'suitable', 'how many', 'how long', 'how hard', 'how difficult', 'beginner friendly',
+    'can i', 'is it', 'are there', 'which section', 'how far', 'how much'
+]
+
 def classify_intent(user_msg):
     """
     分類用戶意圖
-    返回: 'recommendation' (路線推薦), 'general' (一般行山問題), 'specific_trail' (具體路線查詢)
+    返回: 'recommendation', 'general', 'specific_trail', 'specific_trail_with_question'
     """
     msg_lower = user_msg.lower()
     
@@ -485,6 +495,9 @@ def classify_intent(user_msg):
             # 如果同時包含「推薦」等關鍵詞，優先作為推薦請求
             if any(kw in msg_lower for kw in ['推薦', 'recommend']):
                 return 'recommendation'
+            # 如果同時包含問題關鍵詞，返回新 intent
+            if any(kw in msg_lower for kw in SPECIFIC_TRAIL_QUESTION_KEYWORDS):
+                return 'specific_trail_with_question'
             return 'specific_trail'
     
     # 檢查是否為路線推薦請求
@@ -598,38 +611,46 @@ def create_general_response_prompt(user_msg, lang):
             'user': f"用戶問題：{user_msg}"
         }
 
-def create_specific_trail_prompt(trail_info, user_msg, lang):
+def create_specific_trail_prompt(trail_info, user_msg, lang, answer_question=False):
     """創建具體路線查詢的 prompt"""
     if lang == 'en':
+        system = (
+            "You are a Hong Kong hiking expert. "
+            + ("First, directly answer the user's specific question, then provide relevant trail details." if answer_question
+               else "Provide detailed information about the trail below.")
+        )
         return {
-            'system': (
-                "You are a Hong Kong hiking expert. Provide detailed information about the trail below."
-            ),
+            'system': system,
             'user': (
-                f"User asked about: {user_msg}\n\n"
+                f"User's question: {user_msg}\n\n"
                 f"Trail details:\n"
                 f"Name: {trail_info.get('name', 'Unknown')}\n"
                 f"Difficulty: {trail_info.get('difficulty', 'Unknown')}\n"
                 f"Length: {trail_info.get('length', 'Unknown')}\n"
                 f"Transport: {trail_info.get('transport', 'Unknown')}\n"
                 f"Features: {trail_info.get('features', 'No description')}\n\n"
-                f"Please provide a helpful and detailed response about this trail."
+                + ("Please answer the user's question directly first, then add relevant trail info." if answer_question
+                   else "Please provide a helpful and detailed response about this trail.")
             )
         }
     else:
+        system = (
+            "你是香港行山專家。"
+            + ("請先直接回答用戶的具體問題，然後再補充相關路線資訊。" if answer_question
+               else "請詳細介紹下面的路線。")
+        )
         return {
-            'system': (
-                "你是香港行山專家。請詳細介紹下面的路線。"
-            ),
+            'system': system,
             'user': (
-                f"用戶查詢: {user_msg}\n\n"
+                f"用戶問題：{user_msg}\n\n"
                 f"路線詳情:\n"
                 f"名稱: {trail_info.get('name', '未知')}\n"
                 f"難度: {trail_info.get('difficulty', '未知')}\n"
                 f"長度: {trail_info.get('length', '未知')}\n"
                 f"交通: {trail_info.get('transport', '未知')}\n"
                 f"特色: {trail_info.get('features', '暫無描述')}\n\n"
-                f"請提供關於這條路線的有幫助且詳細的回應。"
+                + ("請先直接回答用戶的問題，然後補充路線資訊。" if answer_question
+                   else "請提供關於這條路線的有幫助且詳細的回應。")
             )
         }
 
@@ -1394,9 +1415,9 @@ def recommend():
         intent = classify_intent(user_msg)
         print(f"[{session_id}] Intent: {intent}")
         
-        # ========== 情況1: 具體路線查詢 ==========
-        if intent == 'specific_trail':
-            print(f"[{session_id}] 處理具體路線查詢")
+        # ========== 情況1: 具體路線查詢（含問題 or 純介紹） ==========
+        if intent in ('specific_trail', 'specific_trail_with_question'):
+            print(f"[{session_id}] 處理具體路線查詢 (intent={intent})")
             specific_trails = extract_specific_trail_names(user_msg)
             print(f"[{session_id}] 找到路線: {specific_trails}")
             
@@ -1421,14 +1442,15 @@ def recommend():
                 formatted_trails = formatted_trails[:MAX_TRAIL_CARDS]
                 print(f"[{session_id}] 具體路線查詢結果超過 {MAX_TRAIL_CARDS} 條，已限制")
             
+            answer_question = (intent == 'specific_trail_with_question')
             ai_content_parts = []
             for trail in formatted_trails[:MAX_TRAIL_CARDS]:
-                prompt_data = create_specific_trail_prompt(trail, user_msg, lang)
+                prompt_data = create_specific_trail_prompt(trail, user_msg, lang, answer_question=answer_question)
                 messages = [
                     {'role': 'system', 'content': prompt_data['system']},
                     {'role': 'user', 'content': prompt_data['user']}
                 ]
-                trail_response = call_deepseek_api(messages, max_tokens=500, temperature=0.7)
+                trail_response = call_deepseek_api(messages, max_tokens=600, temperature=0.7)
                 if trail_response:
                     ai_content_parts.append(trail_response)
             
@@ -1756,7 +1778,7 @@ if __name__ == '__main__':
     print("支援的意圖類型:")
     print("  - recommendation: 路線推薦（動態返回 1-3 張卡片）")
     print("  - general: 一般行山問題（直接回答，無卡片）")
-    print("  - specific_trail: 具體路線查詢（返回詳細資訊和卡片，最多3張）")
+    print("  - specific_trail_with_question: 具體路線 + 問題（回答問題 + 顯示卡片）")
     print("=" * 60)
     print(f"Evaluation logs will be saved to: {EVAL_LOG_FILE}")
     app.run(host='127.0.0.1', port=5000, debug=True)
