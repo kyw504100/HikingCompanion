@@ -805,6 +805,7 @@ def extract_location_phrases(user_msg):
 
     result = '、'.join(clean_locations)
     print(f"[LocationExtractor] input: {user_msg}")
+    print(f"[LocationExtractor] raw      : {candidates}")
     print(f"[LocationExtractor] extracted: {result if result else '（無）'}")
     return result
 
@@ -1488,8 +1489,38 @@ def recommend():
                 geocode_result = geocode.geocode_address(extracted_location, GCP_KEY)
                 if geocode_result:
                     extracted_coord = (geocode_result['location']['lat'], geocode_result['location']['lng'])
+                    
+                    # ===== 以下是新增的距離計算部分 =====
+                    conn = get_db_connection()
+                    if conn:
+                        try:
+                            with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                                cur.execute("SELECT trail_id, geom_wkt_wgs84 FROM hiking_trails")
+                                extracted_rows = cur.fetchall()
+                                location_distance = {}
+                                for row in extracted_rows:
+                                    current_location = row['trail_id']
+                                    current_coordinate_first, current_coordinate_last = geocode.extract_coordinate(
+                                        row['geom_wkt_wgs84'], current_location
+                                    )
+                                    current_distance_first = geocode.geocode_distance(extracted_coord, current_coordinate_first)
+                                    current_distance_last = geocode.geocode_distance(extracted_coord, current_coordinate_last)
+                                    if current_distance_first < current_distance_last:
+                                        location_distance[current_location] = current_distance_first
+                                    else:
+                                        location_distance[current_location] = current_distance_last
+                                lowest_3_distance = sorted(location_distance.items(), key=lambda x: x[1])[:3]
+                                for tid, distance in lowest_3_distance:
+                                    print(f"  [Shortest_Distance] • {tid} : {distance} m")
+                        except Exception as e:
+                            print(f"SQL error (可能資料庫沒有 PostGIS 或欄位格式不符): {e}")
+                        finally:
+                            conn.close()
+                    # ===== 距離計算部分結束 =====
             except Exception as e:
                 print(f"地理編碼錯誤: {e}")
+        else:
+            print(f" [Geocode] • No Location Provided, Skipped.")
         
         # 查詢邏輯
         query_text, filters = extract_query_info(user_msg)
