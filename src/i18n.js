@@ -37,6 +37,7 @@ const translations = {
     'common.logged_in': { zh: '已登入', en: 'Logged in' },
     'common.my_posts': { zh: '📝 我的文章', en: '📝 My Posts' },
     'common.forum': { zh: '🗣️ 論壇', en: '🗣️ Forum' },
+    'common.safety': { zh: '⛑️ 安全資訊', en: '⛑️ Safety Info' },
     'common.go_explore': { zh: '🚀 前往探索', en: '🚀 Start Exploring' },
 
     // 我的文章頁 (my-posts.html)
@@ -79,6 +80,17 @@ const translations = {
     'index.community_card3_title': { zh: '回覆與討論', en: 'Reply & Discuss' },
     'index.community_card3_desc': { zh: '在帖子下留言、回覆特定用戶，與同好深入交流', en: 'Comment on posts, reply to specific users, and dive into deeper discussions' },
     'index.community_cta': { zh: '進入論壇', en: 'Enter Forum' },
+
+    // 首頁 - 安全功能 section
+    'index.safety_title': { zh: '⛑️ 即時天氣安全資訊', en: '⛑️ Real-time Weather Safety' },
+    'index.safety_subtitle': { zh: '出發前查看最新天氣警告，確保行山安全', en: 'Check latest weather warnings before you go to ensure a safe hike' },
+    'index.safety_card1_title': { zh: '即時警告狀態', en: 'Live Warning Status' },
+    'index.safety_card1_desc': { zh: '直接連接香港天文台 API，顯示現時所有生效天氣警告', en: 'Direct connection to HKO API showing all active weather warnings in real-time' },
+    'index.safety_card2_title': { zh: '行山可行性判斷', en: 'Hiking Suitability Check' },
+    'index.safety_card2_desc': { zh: '根據警告類型自動判斷現時是否適合行山，一目了然', en: 'Automatic assessment based on warning types to tell you if it’s safe to hike' },
+    'index.safety_card3_title': { zh: '緊急聯絡及貼士', en: 'Emergency Contacts & Tips' },
+    'index.safety_card3_desc': { zh: '提供山嶺搜救、天文台等緊急聯絡，以及行山安全須知', en: 'Mountain rescue, HKO hotline, and essential hiking safety tips' },
+    'index.safety_cta': { zh: '查看安全資訊', en: 'View Safety Info' },
 
     // 論壇主頁 (forum.html)
     'forum.title': { zh: '🗣️ 行山論壇', en: '🗣️ Hiking Forum' },
@@ -218,6 +230,40 @@ const translations = {
     'card.favorite_remove': { zh: '已取消收藏', en: 'Removed from favorites' },
     'card.favorite_exists': { zh: '已經收藏過此路線', en: 'Already in favorites' },
     'card.favorite_login_first': { zh: '請先登入', en: 'Please log in first' },
+
+    // 安全頁 (safety.html)
+    'safety.title': { zh: '⛑️ 行山安全資訊', en: '⛑️ Hiking Safety' },
+    'safety.subtitle': { zh: '出發前，先了解天氣警告及安全須知', en: 'Check weather warnings and safety info before you go' },
+    'safety.loading': { zh: '正在載入...', en: 'Loading...' },
+    'safety.loading_sub': { zh: '請稍候', en: 'Please wait' },
+    'safety.refresh': { zh: '🔄 更新', en: '🔄 Refresh' },
+    'safety.updated_at': { zh: '更新時間：', en: 'Updated: ' },
+    'safety.warnings_title': { zh: '現時生效警告', en: 'Active Warnings' },
+    'safety.no_warnings': { zh: '目前沒有任何天氣警告', en: 'No active weather warnings' },
+    'safety.issued': { zh: '發出時間', en: 'Issued' },
+    'safety.no_hike': { zh: '不宜行山', en: 'Avoid Hiking' },
+    'safety.status_safe': { zh: '現時天氣良好，適合行山', en: 'Weather is fine, safe to hike' },
+    'safety.status_safe_sub': { zh: '目前沒有任何天氣警告生效，請仍注意個人安全', en: 'No warnings in force. Stay safe and enjoy your hike!' },
+    'safety.status_danger': { zh: '現時不建議行山', en: 'Hiking Not Recommended' },
+    'safety.status_danger_sub': { zh: '有惡劣天氣警告生效，請留在室內，待警告解除後再出發', en: 'Severe weather warning in force. Stay indoors until warnings are lifted.' },
+    'safety.status_caution': { zh: '請留意天氣警告', en: 'Weather Advisory in Effect' },
+    'safety.status_caution_sub': { zh: '現有警告生效，行山前請評估風險並保持警覺', en: 'Warnings are active. Assess risks carefully before heading out.' },
+    'safety.error': { zh: '無法獲取天氣資訊', en: 'Unable to fetch weather data' },
+    'safety.error_sub': { zh: '請檢查網絡連接或稍後再試', en: 'Check your connection or try again later' },
+    'safety.emergency_title': { zh: '緊急聯絡', en: 'Emergency Contacts' },
+    'safety.contact_police': { zh: '警察/救護/消防', en: 'Police / Ambulance / Fire' },
+    'safety.contact_rescue': { zh: '山嶺搜救隊', en: 'Mountain Search & Rescue' },
+    'safety.contact_hko': { zh: '香港天文台熱線', en: 'HK Observatory Hotline' },
+    'safety.contact_afcd': { zh: '漁護署郊野公園', en: 'AFCD Country Parks' },
+    'safety.tips_title': { zh: '行山安全貼士', en: 'Hiking Safety Tips' },
+    'safety.tip1': { zh: '出發前告知家人或朋友你的路線及預計回程時間', en: 'Inform family or friends of your route and expected return time' },
+    'safety.tip2': { zh: '每人每小時至少飲用 500ml 水，避免脫水', en: 'Drink at least 500ml of water per hour to avoid dehydration' },
+    'safety.tip3': { zh: '雷暴警告生效時，立即下山並遠離山頂及孤立樹木', en: 'Descend immediately during thunderstorm warnings; avoid hilltops and isolated trees' },
+    'safety.tip4': { zh: '紅色或黑色暴雨警告期間，切勿行山，山泥傾瀉風險極高', en: 'Never hike during Red or Black rainstorm warnings — landslide risk is extremely high' },
+    'safety.tip5': { zh: '遇到緊急情況，撥打 999 並告知你的位置（可用 GPS 座標）', en: 'In an emergency, call 999 and provide your location (GPS coordinates if possible)' },
+    'safety.tip6': { zh: '穿著合適行山鞋及衣物，攜帶急救包及手電筒', en: 'Wear proper hiking shoes and clothing; bring a first aid kit and torch' },
+    'safety.ref_title': { zh: '警告代碼參考', en: 'Warning Code Reference' },
+    'safety.ref_sub': { zh: '以下警告生效時，系統建議暫緩行山', en: 'Hiking is not recommended when any of the following warnings are in force' },
 
     // 彈窗訊息 (auth.js 及通用)
     'modal.login_required_title': { zh: '需要登入', en: 'Login Required' },

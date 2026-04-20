@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <title>行山安全資訊 - Hong Kong Hiking Companion</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link href="/styles/tailwind.css" rel="stylesheet">
+    <link rel="icon" type="image/png" href="/favicons/favicon-96x96.png" sizes="96x96" />
+    <link rel="icon" type="image/svg+xml" href="/favicons/favicon.svg" />
+    <link rel="shortcut icon" href="/favicons/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/favicons/apple-touch-icon.png" />
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f7f9fc; }
+        header { background: #dba100; box-shadow: 0 2px 10px rgba(0,0,0,0.05); position: sticky; top: 0; z-index: 100; }
+        .lang-btn { cursor: pointer; transition: all 0.3s; }
+        .lang-btn:hover { background: #f0f0f0; transform: scale(1.05); }
+
+        .page-hero {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            color: white; padding: 60px 20px; text-align: center;
+        }
+        .page-hero h1 { font-size: 2.5em; font-weight: 700; margin-bottom: 12px; }
+        .page-hero p { font-size: 1.1em; opacity: 0.85; }
+
+        .container { max-width: 1000px; margin: 0 auto; padding: 40px 20px; }
+
+        .status-banner {
+            border-radius: 16px; padding: 28px 32px;
+            display: flex; align-items: center; gap: 20px;
+            margin-bottom: 32px; box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+        }
+        .status-banner.safe { background: linear-gradient(135deg, #d4edda, #c3e6cb); border-left: 6px solid #28a745; }
+        .status-banner.danger { background: linear-gradient(135deg, #f8d7da, #f5c6cb); border-left: 6px solid #dc3545; }
+        .status-banner.caution { background: linear-gradient(135deg, #fff3cd, #ffeeba); border-left: 6px solid #ffc107; }
+        .status-banner.loading { background: #e9ecef; border-left: 6px solid #adb5bd; }
+        .status-icon { font-size: 3em; flex-shrink: 0; }
+        .status-text h2 { font-size: 1.5em; font-weight: 700; color: #333; margin-bottom: 6px; }
+        .status-text p { color: #555; line-height: 1.5; }
+
+        .section-title { font-size: 1.4em; font-weight: 700; color: #333; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+        .warnings-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin-bottom: 40px; }
+        .warning-card {
+            background: white; border-radius: 12px; padding: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08); border-left: 4px solid #dc3545;
+        }
+        .warning-card .warn-name { font-weight: 700; color: #333; margin-bottom: 6px; font-size: 1em; }
+        .warning-card .warn-time { font-size: 0.8em; color: #888; }
+        .warning-card .warn-type { display: inline-block; background: #fff3cd; color: #856404; padding: 2px 8px; border-radius: 20px; font-size: 0.78em; font-weight: 600; margin-bottom: 6px; }
+        .no-warnings { background: white; border-radius: 12px; padding: 24px; text-align: center; color: #28a745; font-weight: 600; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 40px; }
+
+        .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 40px; }
+        @media (max-width: 640px) { .two-col { grid-template-columns: 1fr; } }
+
+        .info-card { background: white; border-radius: 16px; padding: 28px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+        .info-card h3 { font-size: 1.15em; font-weight: 700; color: #333; margin-bottom: 16px; }
+
+        .contact-item { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #f0f0f0; }
+        .contact-item:last-child { border-bottom: none; }
+        .contact-label { font-size: 0.95em; color: #555; }
+        .contact-number { font-size: 1.1em; font-weight: 700; color: #667eea; text-decoration: none; }
+        .contact-number:hover { text-decoration: underline; }
+
+        .tip-item { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid #f0f0f0; align-items: flex-start; }
+        .tip-item:last-child { border-bottom: none; }
+        .tip-icon { font-size: 1.3em; flex-shrink: 0; margin-top: 1px; }
+        .tip-text { font-size: 0.92em; color: #555; line-height: 1.5; }
+
+        .refresh-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+        .refresh-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white; border: none; padding: 8px 18px; border-radius: 20px;
+            font-size: 0.88em; font-weight: 600; cursor: pointer; transition: all 0.3s;
+        }
+        .refresh-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(102,126,234,0.4); }
+        .last-updated { font-size: 0.82em; color: #999; }
+        .block-badge { display: inline-block; background: #dc3545; color: white; padding: 2px 8px; border-radius: 20px; font-size: 0.75em; font-weight: 700; margin-left: 6px; vertical-align: middle; }
+    </style>
+</head>
+<body>
+    <header class="bg-white">
+        <div class="flex h-20 items-center justify-between px-8">
+            <a class="flex items-center gap-3 text-teal-600" href="/index.html">
+                <img class="h-10" title="Logo" src="/favicons/favicon.svg">
+                <span style="font-size: 1.2em; font-weight: 600; color: #667eea;">HK Hiking</span>
+            </a>
+            <div class="flex items-center gap-4">
+                <div class="flex items-center gap-2" id="languageSwitcher">
+                    <button data-lang="zh" class="lang-btn px-3 py-1 rounded text-sm font-medium">中文</button>
+                    <button data-lang="en" class="lang-btn px-3 py-1 rounded text-sm font-medium">English</button>
+                </div>
+                <a href="/index.html" class="px-5 py-2 text-sm font-semibold rounded-full transition hover:scale-105" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white;" data-i18n="common.back_home">返回主頁</a>
+            </div>
+        </div>
+    </header>
+
+    <div class="page-hero">
+        <h1 data-i18n="safety.title">⛑️ 行山安全資訊</h1>
+        <p data-i18n="safety.subtitle">出發前，先了解天氣警告及安全須知</p>
+    </div>
+
+    <div class="container">
+
+        <!-- Status Banner -->
+        <div class="status-banner loading" id="statusBanner">
+            <div class="status-icon">⏳</div>
+            <div class="status-text">
+                <h2 data-i18n="safety.loading">正在獲取天氣資訊...</h2>
+                <p data-i18n="safety.loading_sub">請稍候</p>
+            </div>
+        </div>
+
+        <!-- Active Warnings -->
+        <div class="refresh-row">
+            <div class="section-title">⚠️ <span data-i18n="safety.warnings_title">現時生效警告</span></div>
+            <div style="display:flex; align-items:center; gap:12px;">
+                <span class="last-updated" id="lastUpdated"></span>
+                <button class="refresh-btn" onclick="loadWarnings()" data-i18n="safety.refresh">🔄 更新</button>
+            </div>
+        </div>
+        <div id="warningsContainer">
+            <div class="no-warnings" style="color:#adb5bd;" data-i18n="safety.loading">正在載入...</div>
+        </div>
+
+        <!-- Emergency Contacts + Safety Tips -->
+        <div class="two-col">
+            <div class="info-card">
+                <h3>📞 <span data-i18n="safety.emergency_title">緊急聯絡</span></h3>
+                <div class="contact-item">
+                    <span class="contact-label" data-i18n="safety.contact_police">警察/救護/消防</span>
+                    <a href="tel:999" class="contact-number">999</a>
+                </div>
+                <div class="contact-item">
+                    <span class="contact-label" data-i18n="safety.contact_rescue">山嶺搜救隊</span>
+                    <a href="tel:999" class="contact-number">999</a>
+                </div>
+                <div class="contact-item">
+                    <span class="contact-label" data-i18n="safety.contact_hko">香港天文台熱線</span>
+                    <a href="tel:18782000" class="contact-number">1878 200</a>
+                </div>
+                <div class="contact-item">
+                    <span class="contact-label" data-i18n="safety.contact_afcd">漁護署郊野公園</span>
+                    <a href="tel:18006680" class="contact-number">1800 668 0</a>
+                </div>
+            </div>
+
+            <div class="info-card">
+                <h3>🏔️ <span data-i18n="safety.tips_title">行山安全貼士</span></h3>
+                <div class="tip-item">
+                    <span class="tip-icon">📱</span>
+                    <span class="tip-text" data-i18n="safety.tip1">出發前告知家人或朋友你的路線及預計回程時間</span>
+                </div>
+                <div class="tip-item">
+                    <span class="tip-icon">💧</span>
+                    <span class="tip-text" data-i18n="safety.tip2">每人每小時至少飲用 500ml 水，避免脫水</span>
+                </div>
+                <div class="tip-item">
+                    <span class="tip-icon">🌩️</span>
+                    <span class="tip-text" data-i18n="safety.tip3">雷暴警告生效時，立即下山並遠離山頂及孤立樹木</span>
+                </div>
+                <div class="tip-item">
+                    <span class="tip-icon">🌧️</span>
+                    <span class="tip-text" data-i18n="safety.tip4">紅色或黑色暴雨警告期間，切勿行山，山泥傾瀉風險極高</span>
+                </div>
+                <div class="tip-item">
+                    <span class="tip-icon">🆘</span>
+                    <span class="tip-text" data-i18n="safety.tip5">遇到緊急情況，撥打 999 並告知你的位置（可用 GPS 座標）</span>
+                </div>
+                <div class="tip-item">
+                    <span class="tip-icon">🥾</span>
+                    <span class="tip-text" data-i18n="safety.tip6">穿著合適行山鞋及衣物，攜帶急救包及手電筒</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Warning Code Reference -->
+        <div class="info-card" style="margin-bottom: 40px;">
+            <h3>📋 <span data-i18n="safety.ref_title">警告代碼參考</span></h3>
+            <p style="font-size:0.88em; color:#888; margin-bottom:16px;" data-i18n="safety.ref_sub">以下警告生效時，系統建議暫緩行山</p>
+            <div style="display:flex; flex-wrap:wrap; gap:10px;">
+                <span style="background:#fff3cd;color:#856404;padding:6px 14px;border-radius:20px;font-size:0.85em;font-weight:600;">🌧️ 紅色暴雨 WRAINR</span>
+                <span style="background:#f8d7da;color:#721c24;padding:6px 14px;border-radius:20px;font-size:0.85em;font-weight:600;">⛈️ 黑色暴雨 WRAINB</span>
+                <span style="background:#d1ecf1;color:#0c5460;padding:6px 14px;border-radius:20px;font-size:0.85em;font-weight:600;">🌀 三號風球 TC3</span>
+                <span style="background:#f8d7da;color:#721c24;padding:6px 14px;border-radius:20px;font-size:0.85em;font-weight:600;">🌀 八號風球 TC8</span>
+                <span style="background:#f8d7da;color:#721c24;padding:6px 14px;border-radius:20px;font-size:0.85em;font-weight:600;">🌀 九號風球 TC9</span>
+                <span style="background:#f8d7da;color:#721c24;padding:6px 14px;border-radius:20px;font-size:0.85em;font-weight:600;">🌀 十號風球 TC10</span>
+                <span style="background:#fff3cd;color:#856404;padding:6px 14px;border-radius:20px;font-size:0.85em;font-weight:600;">🏔️ 山泥傾瀉 WL</span>
+                <span style="background:#fff3cd;color:#856404;padding:6px 14px;border-radius:20px;font-size:0.85em;font-weight:600;">⚡ 雷暴警告 WTS</span>
+                <span style="background:#d1ecf1;color:#0c5460;padding:6px 14px;border-radius:20px;font-size:0.85em;font-weight:600;">🌊 新界北水浸 WFNTSA</span>
+                <span style="background:#d1ecf1;color:#0c5460;padding:6px 14px;border-radius:20px;font-size:0.85em;font-weight:600;">💨 強烈季候風 WMSGNL</span>
+            </div>
+        </div>
+
+    </div>
+
+    <footer class="bg-white" style="border-top: 1px solid #e0e0e0;">
+        <div class="px-4 py-10 text-center">
+            <p class="text-gray-500" style="font-size:0.9em;">🏔️ 智能香港行山伴侶 — A RAG-powered Hong Kong Hiking Companion</p>
+            <p class="mt-2 text-xs text-gray-400">© 2025 Hong Kong Hiking Companion. All rights reserved. | 恒生大學 COM4101 Senior Project</p>
+        </div>
+    </footer>
+
+    <script src="/src/i18n.js"></script>
+    <script>
+        const BLOCK_LIST = ['WRAINR','WRAINB','TC3','TC8NE','TC8SE','TC8SW','TC8NW','TC9','TC10','WL','WTS','WFNTSA','WTCPRE8','WMSGNL'];
+        const HKO_API = 'https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=warnsum&lang=';
+
+        async function loadWarnings() {
+            const lang = window.i18n ? window.i18n.getCurrentLanguage() : 'zh';
+            const hkoLang = lang === 'zh' ? 'tc' : 'en';
+
+            document.getElementById('warningsContainer').innerHTML =
+                `<div class="no-warnings" style="color:#adb5bd;">${window.i18n ? window.i18n.t('safety.loading') : '正在載入...'}</div>`;
+
+            try {
+                const res = await fetch(`${HKO_API}${hkoLang}`);
+                const data = await res.json();
+
+                document.getElementById('lastUpdated').textContent =
+                    (window.i18n ? window.i18n.t('safety.updated_at') : '更新時間：') + new Date().toLocaleTimeString('zh-HK');
+
+                const warnings = Object.values(data);
+                const isBlocked = warnings.some(w => BLOCK_LIST.includes(w.code));
+
+                const banner = document.getElementById('statusBanner');
+                if (warnings.length === 0) {
+                    banner.className = 'status-banner safe';
+                    banner.innerHTML = `
+                        <div class="status-icon">✅</div>
+                        <div class="status-text">
+                            <h2>${window.i18n ? window.i18n.t('safety.status_safe') : '現時天氣良好，適合行山'}</h2>
+                            <p>${window.i18n ? window.i18n.t('safety.status_safe_sub') : '目前沒有任何天氣警告生效，請仍注意個人安全'}</p>
+                        </div>`;
+                } else if (isBlocked) {
+                    banner.className = 'status-banner danger';
+                    banner.innerHTML = `
+                        <div class="status-icon">🚫</div>
+                        <div class="status-text">
+                            <h2>${window.i18n ? window.i18n.t('safety.status_danger') : '現時不建議行山'}</h2>
+                            <p>${window.i18n ? window.i18n.t('safety.status_danger_sub') : '有惡劣天氣警告生效，請留在室內，待警告解除後再出發'}</p>
+                        </div>`;
+                } else {
+                    banner.className = 'status-banner caution';
+                    banner.innerHTML = `
+                        <div class="status-icon">⚠️</div>
+                        <div class="status-text">
+                            <h2>${window.i18n ? window.i18n.t('safety.status_caution') : '請留意天氣警告'}</h2>
+                            <p>${window.i18n ? window.i18n.t('safety.status_caution_sub') : '現有警告生效，行山前請評估風險並保持警覺'}</p>
+                        </div>`;
+                }
+
+                if (warnings.length === 0) {
+                    document.getElementById('warningsContainer').innerHTML =
+                        `<div class="no-warnings">✅ ${window.i18n ? window.i18n.t('safety.no_warnings') : '目前沒有任何天氣警告'}</div>`;
+                } else {
+                    const noHikeLabel = window.i18n ? window.i18n.t('safety.no_hike') : '不宜行山';
+                    const issuedLabel = window.i18n ? window.i18n.t('safety.issued') : '發出時間';
+                    document.getElementById('warningsContainer').innerHTML =
+                        `<div class="warnings-grid">${warnings.map(w => `
+                            <div class="warning-card">
+                                <div class="warn-name">${w.name}${BLOCK_LIST.includes(w.code) ? `<span class="block-badge">${noHikeLabel}</span>` : ''}</div>
+                                ${w.type ? `<div class="warn-type">${w.type}</div>` : ''}
+                                <div class="warn-time">${issuedLabel}：${new Date(w.issueTime).toLocaleString('zh-HK')}</div>
+                            </div>`).join('')}
+                        </div>`;
+                }
+            } catch (e) {
+                document.getElementById('statusBanner').className = 'status-banner loading';
+                document.getElementById('statusBanner').innerHTML = `
+                    <div class="status-icon">❌</div>
+                    <div class="status-text">
+                        <h2>${window.i18n ? window.i18n.t('safety.error') : '無法獲取天氣資訊'}</h2>
+                        <p>${window.i18n ? window.i18n.t('safety.error_sub') : '請檢查網絡連接或稍後再試'}</p>
+                    </div>`;
+                document.getElementById('warningsContainer').innerHTML =
+                    `<div class="no-warnings" style="color:#dc3545;">${window.i18n ? window.i18n.t('safety.error') : '載入失敗，請重試'}</div>`;
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            if (window.i18n) window.i18n.initI18n();
+            loadWarnings();
+        });
+
+        window.addEventListener('languageChanged', () => loadWarnings());
+    </script>
+</body>
+</html>
