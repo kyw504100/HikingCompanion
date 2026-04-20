@@ -136,7 +136,18 @@ function saveUserChatHistory(history) {
     if (!user) return;
     
     const key = `hikingChatHistory_${user.username}`;
-    localStorage.setItem(key, JSON.stringify(history));
+    try {
+        localStorage.setItem(key, JSON.stringify(history));
+    } catch (e) {
+        // localStorage 已滿，移除最舊的幾條記錄後重試
+        console.warn('localStorage 已滿，嘗試清理舊記錄...', e);
+        const trimmed = history.slice(-20); // 只保留最近 20 條
+        try {
+            localStorage.setItem(key, JSON.stringify(trimmed));
+        } catch (e2) {
+            console.error('儲存聊天歷史失敗:', e2);
+        }
+    }
 }
 
 // 清空用戶的聊天歷史
