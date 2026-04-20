@@ -4,6 +4,15 @@ let conversationHistory = [];
 let typingTimeout = null;
 let previewDiv = null;
 
+// ── Weather Block Switch ──────────────────────────────────────────
+// Set to true to simulate severe weather (uses fake data from warnsum.json)
+// Set to false for normal operation
+const FORCE_WEATHER_BLOCK = false;
+
+// Fake warning picked from warnsum.json (used when FORCE_WEATHER_BLOCK = true)
+const FAKE_WARNING = { name: 'Rainstorm Warning Signal', nameZh: '暴雨警告信號', type: 'Red', code: 'WRAINR' };
+// ─────────────────────────────────────────────────────────────────
+
 // 創建思考雲的函數
 function createThoughtCloud(text) {
     const thoughtCloud = document.createElement('div');
@@ -102,7 +111,7 @@ function restoreConversation() {
                     aiMessage.className = "message message-ai";
                     aiMessage.innerHTML = `
                         <div class="message-bubble">
-                            <p style="margin-bottom: 15px;">${msg.introText}</p>
+                            <div style="margin-bottom: 15px;">${marked.parse(msg.introText)}</div>
                             <p style="font-weight: 600; margin-bottom: 10px;">${window.i18n ? window.i18n.t('chat.recommend_title') : '為你推薦以下行山路線：'}</p>
                         </div>
                     `;
@@ -239,6 +248,34 @@ async function sendMessage() {
 
     if (!input) return;
 
+    // ── Weather block check ──
+    if (FORCE_WEATHER_BLOCK) {
+        removeThoughtCloud();
+        if (typingTimeout) clearTimeout(typingTimeout);
+        userInput.value = '';
+
+        const userMessage = document.createElement('div');
+        userMessage.className = "message message-user";
+        userMessage.innerHTML = `<div class="message-bubble">${escapeHtml(input)}</div>`;
+        chatMessages.appendChild(userMessage);
+
+        const lang = window.i18n ? window.i18n.getCurrentLanguage() : 'zh';
+        const warningLabel = lang === 'zh'
+            ? `${FAKE_WARNING.nameZh}${FAKE_WARNING.type ? `（${FAKE_WARNING.type}）` : ''}`
+            : `${FAKE_WARNING.name}${FAKE_WARNING.type ? ` (${FAKE_WARNING.type})` : ''}`;
+        const blockMsg = lang === 'zh'
+            ? `🚨 <strong>現時生效天氣警告：${warningLabel}</strong><br>為了你的安全，我們暫時停止行山建議服務。請待天氣警告解除後再來詢問！保重安全 ⛑️`
+            : `🚨 <strong>Active weather warning: ${warningLabel}</strong><br>For your safety, hiking recommendations are temporarily suspended. Please check back after the warning is lifted. Stay safe! ⛑️`;
+
+        const aiMessage = document.createElement('div');
+        aiMessage.className = "message message-ai";
+        aiMessage.innerHTML = `<div class="message-bubble" style="border-left:4px solid #dc3545; background:#fff5f5;">${blockMsg}</div>`;
+        chatMessages.appendChild(aiMessage);
+        scrollToBottom();
+        return;
+    }
+    // ── End weather block check ──
+
     removeThoughtCloud();
     
     if (typingTimeout) {
@@ -322,7 +359,7 @@ async function sendMessage() {
                 
                 aiMessage.innerHTML = `
                     <div class="message-bubble">
-                        ${introText ? `<p style="margin-bottom: 15px;">${introText}</p>` : ''}
+                        ${introText ? `<div style="margin-bottom: 15px;">${marked.parse(introText)}</div>` : ''}
                         <p style="font-weight: 600; margin-bottom: 10px;">${recommendTitle}</p>
                     </div>
                 `;
@@ -362,10 +399,11 @@ async function sendMessage() {
                     chatMessages.appendChild(tipsDiv);
                 }
                 
+                const trailsForStorage = trails.map(({ geojson, geom_wkt, ...rest }) => rest);
                 conversationHistory.push({ 
                     role: 'assistant', 
                     content: markdownText,
-                    trails: trails,
+                    trails: trailsForStorage,
                     introText: introText,
                     tips: tipsText
                 });
