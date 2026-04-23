@@ -19,10 +19,11 @@ async function fetchWeatherStatus() {
         const warnings = Object.values(data);
         _cachedWeather = {
             blocked: warnings.some(w => WEATHER_BLOCK_LIST.includes(w.code)),
-            warnings
+            warnings,
+            checkedAt: new Date().toISOString()
         };
     } catch (e) {
-        _cachedWeather = { blocked: false, warnings: [] };
+        _cachedWeather = { blocked: false, warnings: [], checkedAt: new Date().toISOString() };
     }
 
     if (FORCE_YELLOW_WEATHER_WARNING) {
@@ -33,7 +34,8 @@ async function fetchWeatherStatus() {
                     code: 'MANUAL_WARN',
                     name: lang === 'zh' ? '手動測試天氣警告' : 'Manual weather warning test'
                 }
-            ]
+            ],
+            checkedAt: new Date().toISOString()
         };
     }
 
@@ -42,21 +44,26 @@ async function fetchWeatherStatus() {
 
 function buildWeatherBanner(weatherStatus, lang) {
     const isZh = lang === 'zh';
+    const checkedAt = weatherStatus.checkedAt ? new Date(weatherStatus.checkedAt) : new Date();
+    const checkedAtText = isZh
+        ? `檢查時間：${checkedAt.toLocaleString('zh-HK')}`
+        : `Checked at: ${checkedAt.toLocaleString('en-HK')}`;
+    const checkedAtHtml = `<div style="margin-top:6px;font-size:0.75em;color:#6c757d;">${checkedAtText}</div>`;
     if (weatherStatus.warnings.length === 0) {
         const msg = isZh ? '✅ 目前沒有天氣警告，天氣良好，適合行山。' : '✅ No active weather warnings. Conditions are good for hiking.';
-        return `<div style="margin-bottom:12px;padding:10px 14px;background:#d4edda;border-left:4px solid #28a745;border-radius:8px;font-size:0.9em;color:#155724;">${msg}</div>`;
+        return `<div style="margin-bottom:12px;padding:10px 14px;background:#d4edda;border-left:4px solid #28a745;border-radius:8px;font-size:0.9em;color:#155724;">${msg}${checkedAtHtml}</div>`;
     }
     const warningNames = weatherStatus.warnings.map(w => w.name + (w.type ? ` (${w.type})` : '')).join('、');
     if (weatherStatus.blocked) {
         const msg = isZh
             ? `🚨 <strong>現時天氣警告：${warningNames}</strong>。惡劣天氣生效，不建議行山，請保重安全。`
             : `🚨 <strong>Active warnings: ${warningNames}</strong>. Severe weather in effect — hiking is not recommended. Please stay safe.`;
-        return `<div style="margin-bottom:12px;padding:10px 14px;background:#f8d7da;border-left:4px solid #dc3545;border-radius:8px;font-size:0.9em;color:#721c24;">${msg}</div>`;
+        return `<div style="margin-bottom:12px;padding:10px 14px;background:#f8d7da;border-left:4px solid #dc3545;border-radius:8px;font-size:0.9em;color:#721c24;">${msg}${checkedAtHtml}</div>`;
     }
     const msg = isZh
         ? `⚠️ <strong>現時天氣警告：${warningNames}</strong>。請評估風險再出發。`
         : `⚠️ <strong>Active warnings: ${warningNames}</strong>. Please assess conditions before heading out.`;
-    return `<div style="margin-bottom:12px;padding:10px 14px;background:#fff3cd;border-left:4px solid #ffc107;border-radius:8px;font-size:0.9em;color:#856404;">${msg}</div>`;
+    return `<div style="margin-bottom:12px;padding:10px 14px;background:#fff3cd;border-left:4px solid #ffc107;border-radius:8px;font-size:0.9em;color:#856404;">${msg}${checkedAtHtml}</div>`;
 }
 // ─────────────────────────────────────────────────────────────────
 
