@@ -31,7 +31,7 @@ CORS(app)
 
 # ========== CONFIG ==========
 DB_CONFIG = {
-    'dbname': 'hiking_trails',
+    'dbname': 'trails',
     'user': 'postgres',
     'password': '1234',
     'host': 'localhost',
@@ -514,21 +514,65 @@ def determine_recommendation_count(user_msg, available_count):
     """
     智慧推薦數量：實際找到幾條出幾條，但有合理上限
     """
+    import re
+
     msg_lower = user_msg.lower()
     max_allowed = min(MAX_TRAIL_CARDS, available_count)
     
-    # 如果本來就不多，直接全出
-    if available_count <= MAX_TRAIL_CARDS:
-        print(f"[Count] 可用路線只有 {available_count} 條，返回全部")
-        return available_count
     
-    # 用戶明確數字
-    if any(w in msg_lower for w in ['一條', '1條', '一條路線', 'one trail', '1 trail', '最', '最好', '最佳']):
-        print("[Count] 用戶要求最佳/單條推薦，返回 1 條")
+    # 用戶明確數字（含中英數字 + 常見單位）
+    explicit_count_patterns = [
+        r'([1-3])\s*(?:條|個|張)\s*(?:路線|行山徑|選擇|卡片)?',
+        r'([1-3])\s*(?:trail|trails|route|routes|option|options|card|cards)\b',
+        r'\b(one|two|three)\s+(?:trail|trails|route|routes|option|options|card|cards)\b',
+        r'(?:一|兩|二|三)\s*(?:條|個|張)\s*(?:路線|行山徑|選擇|卡片)?'
+    ]
+    for p in explicit_count_patterns:
+        m = re.search(p, msg_lower, flags=re.IGNORECASE)
+        if m:
+            token = m.group(1) if m.lastindex else m.group(0)
+            token_map = {
+                '1': 1, 'one': 1, '一': 1,
+                '2': 2, 'two': 2, '二': 2, '兩': 2,
+                '3': 3, 'three': 3, '三': 3
+            }
+            # 中文模式可能整段匹配，逐字找數字詞
+            desired = token_map.get(str(token).strip().lower())
+            if desired is None:
+                for k, v in token_map.items():
+                    if k in str(token):
+                        desired = v
+                        break
+            if desired:
+                result = min(desired, max_allowed)
+                print(f"[Count] 偵測到明確數量要求: {desired}，返回 {result} 條")
+                return result
+
+    # 語意式數量判斷：用戶未必寫明數字，但有表達「要幾多個選項」
+    single_choice_intent = [
+        '最推薦', '最啱', '首選', '精選', '一條就夠', '一個就夠', '幫我揀一條',
+        'single best', 'top pick', 'best one', 'just one', 'only one'
+    ]
+    compare_two_intent = [
+        '比較', '對比', '兩個選擇', '兩條就好', '俾兩條', '二選一',
+        'compare', 'comparison', '2 options', 'two options', 'a pair of'
+    ]
+    multiple_options_intent = [
+        '幾條', '幾個選擇', '多啲選擇', '多幾條', '幫我揀幾條',
+        'a few options', 'several options', 'some options', 'more options'
+    ]
+
+    if any(w in msg_lower for w in single_choice_intent):
+        print("[Count] 偵測到單一首選語意，返回 1 條")
         return 1
-    if any(w in msg_lower for w in ['兩條', '2條', '兩條路線', 'two trails', '2 trails']):
-        print("[Count] 用戶指定返回 2 條")
-        return min(2, max_allowed)
+    if any(w in msg_lower for w in compare_two_intent):
+        result = min(2, max_allowed)
+        print(f"[Count] 偵測到比較/二選語意，返回 {result} 條")
+        return result
+    if any(w in msg_lower for w in multiple_options_intent):
+        result = min(3, max_allowed)
+        print(f"[Count] 偵測到多個選項語意，返回 {result} 條")
+        return result
     
     # 「附近」提升到3（跟預設一致）
     if any(w in msg_lower for w in ['附近', '最近', 'near', 'nearby', 'closest']):
@@ -742,6 +786,8 @@ def create_recommendation_prompt(formatted_trails, user_msg, lang, filters=None)
                 "3. If features are missing, you may infer from trail name/region.\n"
                 "4. You MUST respect the user's hard constraints (difficulty, scenic, district/region) if provided.\n"
                 "5. Do NOT recommend trails that violate the requested difficulty.\n"
+                "6. The number of trails provided in the real data is already aligned with the user's intent. "
+                "Recommend only the provided trails and do not add extra trails.\n"
                 + criteria_block
             )
         else:
@@ -755,6 +801,8 @@ def create_recommendation_prompt(formatted_trails, user_msg, lang, filters=None)
                 "3. 如果特色欄位空白，可以根據路線名稱和地區合理推測。\n"
                 "4. 如用戶有提出難度／風景／地區要求，必須嚴格遵守，"
                 "不要推薦不符合難度要求的路線。\n"
+                "5. 【真實數據】中提供的路線數量已按用戶意圖決定，"
+                "只可推薦已提供的路線，不要自行增加額外路線。\n"
                 + criteria_block
             )
 
