@@ -433,7 +433,8 @@ async function sendMessage() {
                     chatMessages.appendChild(tipsDiv);
                 }
                 
-                const trailsForStorage = trails.map(({ geojson, geom_wkt, ...rest }) => rest);
+                // Keep geom_wkt so restored history cards can redraw the exact RAG route.
+                const trailsForStorage = trails.map(({ geojson, ...rest }) => rest);
                 conversationHistory.push({ 
                     role: 'assistant', 
                     content: markdownText,

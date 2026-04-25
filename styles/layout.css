@@ -55,6 +55,7 @@
 .trail-card.expanded {
     width: 100%;
     border-color: #d9534f;
+    cursor: default;
 }
 
 .card-title {
@@ -86,17 +87,51 @@
 .card-details {
     display: none;
     margin-top: 15px;
-    padding-top: 15px;
+    padding-top: 18px;
     border-top: 1px solid #e0e0e0;
 }
 
-.card-details p {
-    margin-bottom: 15px;
-    line-height: 1.6;
+.detail-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
 }
 
-.card-details p:last-of-type {
-    margin-bottom: 0;
+.detail-block {
+    background: #fafafa;
+    border: 1px solid #ececec;
+    border-radius: 10px;
+    padding: 12px;
+}
+
+.detail-block-wide {
+    grid-column: 1 / -1;
+}
+
+.detail-label {
+    color: #6c757d;
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 6px;
+    letter-spacing: 0.02em;
+}
+
+.detail-value {
+    color: #1f2937;
+    font-size: 14px;
+    line-height: 1.6;
+    word-break: break-word;
+}
+
+.detail-section {
+    margin-top: 14px;
+}
+
+.detail-section-title {
+    font-size: 13px;
+    color: #495057;
+    font-weight: 700;
+    margin-bottom: 8px;
 }
 
 .trail-card.expanded .card-details {
@@ -115,10 +150,10 @@
 }
 
 .card-map {
-    height: 350px;
+    height: 320px;
     width: 100%;
-    margin-top: 15px;
     border-radius: 8px;
+    border: 1px solid #ececec;
 }
 
 @keyframes slideDown {
@@ -195,9 +230,8 @@
 /* 路線圖片格 */
 .trail-img-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
     gap: 10px;
-    margin-top: 14px;
 }
 
 .trail-img-wrap {
@@ -214,7 +248,7 @@
 
 .trail-img {
     width: 100%;
-    aspect-ratio: 27 / 9;
+    aspect-ratio: 16 / 9;
     object-fit: cover;
     border-radius: 8px;
     box-shadow: 0 2px 8px rgba(0,0,0,0.15);
@@ -267,4 +301,22 @@
     border-radius: 10px;
     object-fit: contain;
     box-shadow: 0 8px 40px rgba(0,0,0,0.6);
+}
+
+@media (max-width: 768px) {
+    .trail-card {
+        width: 100%;
+    }
+
+    .detail-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .detail-block-wide {
+        grid-column: auto;
+    }
+
+    .card-map {
+        height: 260px;
+    }
 }

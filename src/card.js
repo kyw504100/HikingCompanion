@@ -111,28 +111,52 @@ function createTrailCards(trails, container) {
             </div>
             <div class="click-hint">${clickHint}</div>
             <div class="card-details">
-                ${route ? `<p><strong>${routeLabel}:</strong> ${escapeHtml(route)}</p>` : ''}
-                ${length ? `<p><strong>${lengthLabel}:</strong> ${escapeHtml(length)}</p>` : ''}
-                ${transport ? `<p><strong>${transportLabel}:</strong> ${escapeHtml(transport)}</p>` : ''}
-                ${features ? `<p><strong>${featuresLabel}:</strong> ${escapeHtml(features)}</p>` : ''}
+                <div class="detail-grid">
+                    ${route ? `
+                    <div class="detail-block">
+                        <div class="detail-label">${routeLabel}</div>
+                        <div class="detail-value">${escapeHtml(route)}</div>
+                    </div>` : ''}
+                    ${length ? `
+                    <div class="detail-block">
+                        <div class="detail-label">${lengthLabel}</div>
+                        <div class="detail-value">${escapeHtml(length)}</div>
+                    </div>` : ''}
+                    ${transport ? `
+                    <div class="detail-block detail-block-wide">
+                        <div class="detail-label">${transportLabel}</div>
+                        <div class="detail-value">${escapeHtml(transport)}</div>
+                    </div>` : ''}
+                    ${features ? `
+                    <div class="detail-block detail-block-wide">
+                        <div class="detail-label">${featuresLabel}</div>
+                        <div class="detail-value">${escapeHtml(features)}</div>
+                    </div>` : ''}
+                </div>
                 ${(startingImg || endingImg) ? `
-                <div class="trail-img-grid">
-                    ${startingImg ? `
-                    <div class="trail-img-wrap">
-                        <span class="trail-img-label">${startImgLabel}</span>
-                        <img src="${startingImg}" alt="起點" class="trail-img"
-                             onclick="event.stopPropagation(); openLightbox('${startingImg}', '${startImgLabel}')"
-                             onerror="this.closest('.trail-img-wrap').style.display='none'">
-                    </div>` : ''}
-                    ${endingImg ? `
-                    <div class="trail-img-wrap">
-                        <span class="trail-img-label">${endImgLabel}</span>
-                        <img src="${endingImg}" alt="終點" class="trail-img"
-                             onclick="event.stopPropagation(); openLightbox('${endingImg}', '${endImgLabel}')"
-                             onerror="this.closest('.trail-img-wrap').style.display='none'">
-                    </div>` : ''}
+                <div class="detail-section">
+                    <div class="detail-section-title">圖片參考</div>
+                    <div class="trail-img-grid">
+                        ${startingImg ? `
+                        <div class="trail-img-wrap">
+                            <span class="trail-img-label">${startImgLabel}</span>
+                            <img src="${startingImg}" alt="起點" class="trail-img"
+                                 onclick="event.stopPropagation(); openLightbox('${startingImg}', '${startImgLabel}')"
+                                 onerror="this.closest('.trail-img-wrap').style.display='none'">
+                        </div>` : ''}
+                        ${endingImg ? `
+                        <div class="trail-img-wrap">
+                            <span class="trail-img-label">${endImgLabel}</span>
+                            <img src="${endingImg}" alt="終點" class="trail-img"
+                                 onclick="event.stopPropagation(); openLightbox('${endingImg}', '${endImgLabel}')"
+                                 onerror="this.closest('.trail-img-wrap').style.display='none'">
+                        </div>` : ''}
+                    </div>
                 </div>` : ''}
-                <div class="card-map" id="cardMap${index + 1}" onclick="event.stopPropagation();"></div>
+                <div class="detail-section">
+                    <div class="detail-section-title">路線地圖</div>
+                    <div class="card-map" id="cardMap${index + 1}" onclick="event.stopPropagation();"></div>
+                </div>
             </div>
         `;
         
