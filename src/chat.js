@@ -295,6 +295,41 @@ function removeTypingIndicator() {
     if (typingDiv) typingDiv.remove();
 }
 
+function extractIntroText(markdownText) {
+    if (!markdownText || typeof markdownText !== 'string') return '';
+    const text = markdownText.trim();
+    if (!text) return '';
+
+    // 1) 優先用「推薦標題」做分割，最貼近實際 UI 呈現需求
+    const titleSplitPatterns = [
+        /\n?\s*為你推薦以下行山路線[:：]?\s*/i,
+        /\n?\s*以下(?:是)?(?:一些|幾條)?(?:適合你)?(?:的)?行山路線[:：]?\s*/i,
+        /\n?\s*Here are(?: some)?(?: recommended)? hiking trails[:：]?\s*/i,
+        /\n?\s*Recommended (?:hiking )?trails[:：]?\s*/i
+    ];
+    for (const pattern of titleSplitPatterns) {
+        const parts = text.split(pattern);
+        if (parts.length > 1) {
+            const candidate = parts[0].trim();
+            if (candidate) return candidate;
+        }
+    }
+
+    // 2) 舊有結構化分隔（markdown 小標/列表）保留作 fallback
+    const structuralMatch = text.match(/^([\s\S]*?)(?=\n\s*---\s*\n|\n\s*###|\n\s*\*\*\d+\.|\n\s*\d+\.)/);
+    if (structuralMatch && structuralMatch[1] && structuralMatch[1].trim()) {
+        return structuralMatch[1].trim();
+    }
+
+    // 3) 最後兜底：取第一段非列表文字
+    const paragraphs = text.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
+    for (const p of paragraphs) {
+        const startsLikeList = /^(\d+[\.\)]|[-*•]|#{1,6}\s)/.test(p);
+        if (!startsLikeList) return p;
+    }
+    return '';
+}
+
 async function sendMessage() {
     const input = document.getElementById("userInput").value.trim();
     const chatMessages = document.getElementById("chatMessages");
@@ -386,8 +421,7 @@ async function sendMessage() {
             }
             
             if (trails.length > 0) {
-                const introMatch = markdownText.match(/^([\s\S]*?)(?=\n\s*---\s*\n|\n\s*###|\n\s*\*\*\d+\.|\n\s*\d+\.)/);
-                const introText = introMatch ? introMatch[1].trim() : '';
+                const introText = extractIntroText(markdownText);
                 const recommendTitle = window.i18n ? window.i18n.t('chat.recommend_title') : '為你推薦以下行山路線：';
                 
                 aiMessage.innerHTML = `
