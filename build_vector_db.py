@@ -9,7 +9,7 @@ import pickle
 import os
 
 print("正在讀取 CSV...")
-df = pd.read_csv('converted_data_fixed - Copy.csv', encoding='utf-8-sig')
+df = pd.read_csv('converted_data_fixed_clean.csv', encoding='utf-8-sig')
 df = df[df['OBJECTID'] > 0].copy()
 df = df.reset_index(drop=True)
 
